@@ -15,6 +15,19 @@ npm test           # engine rules tests
 `dev/ipad.html?w=1180&h=820&path=?nosw` previews the app at iPad size in a desktop browser.
 Add `?demo` to the app's address to use the demo data, which is kept apart from real games.
 
+## Hosting and the iPad
+
+Live at **https://gxs54.github.io/score-sheet/** (GitHub Pages from `main`, repo `gxs54/score-sheet`).
+Pages on a free GitHub account needs a public repo, so nothing private goes in it.
+
+- **Install:** on the iPad, open the address in Safari → Share → *Add to Home Screen*. Open it
+  once on Wi-Fi; after that it works with no connection.
+- **Release a change:** bump `VERSION` in `sw.js`, commit and `git push`. Pages rebuilds in
+  about a minute. The iPad fetches the new files in the background and uses them the next time
+  the app opens.
+- Games live in the iPad's own storage. They are not on GitHub and never leave the iPad, so use
+  Settings → Backup now and then.
+
 ## How it is built
 
 - Plain HTML, CSS and ES modules; no build step. Hash routes: `#/`, `#/teams`, `#/team/<id>`,
