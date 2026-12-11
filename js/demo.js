@@ -78,7 +78,7 @@ function makeGame(id, status, hawksHome, upToSlot, info) {
     rules: presetFor(6, 'quarter'),
     teams: { home, vis },
     events: [],
-    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: 'G. Steyer', timer: 'J. Park', refs: ['D. Shah', 'L. Moreno'], issue: '' },
+    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: 'A. Lee', timer: 'J. Park', refs: ['D. Shah', 'L. Moreno'], issue: '' },
   };
   g.events = upToSlot ? buildEvents(HAWKS, FOXES, upToSlot) : [];
   if (upToSlot) { const S = derive(g); g.summaryScore = { home: S.score.home, vis: S.score.vis }; }
@@ -87,7 +87,7 @@ function makeGame(id, status, hawksHome, upToSlot, info) {
 
 export function seedDemo(store) {
   store.saveTeams([toTeam(HAWKS), toTeam(FOXES), toTeam(GREEN)]);
-  store.saveSettings({ ...store.settings(), scorer: 'G. Steyer', timer: 'J. Park', location: 'St. Mary Gym', conference: 'West' });
+  store.saveSettings({ ...store.settings(), scorer: 'A. Lee', timer: 'J. Park', location: 'St. Mary Gym', conference: 'West' });
 
   const done = makeGame('demo-final', 'final', true, 8, { date: '2026-12-06', gameNo: '198', actualStart: '10:03', finished: '11:01' });
   Object.assign(done.end, { scoreboardOk: true, officialsOnTime: true, ejected: false, injured: false });
@@ -105,7 +105,7 @@ export function seedDemo(store) {
     rules: presetFor(6, 'quarter'),
     teams: { home: toSide(GREEN), vis: toSide(HAWKS) },
     events: [],
-    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: 'G. Steyer', timer: 'J. Park', refs: ['', ''], issue: '' },
+    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: 'A. Lee', timer: 'J. Park', refs: ['', ''], issue: '' },
   };
   store.saveGame(fresh);
 }
