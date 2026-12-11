@@ -5,7 +5,7 @@ import { esc, bind, toast, modal, confirmBox, nowHm } from '../ui.js';
 import { jerseySort, slotLabel, periodOf, halfOf, bySlotText, periodLabel } from '../rules.js';
 import {
   uid, derive, SIDES, other, pById, playingRoster, participation, freeSub, nextStep, subProblem,
-  teamFouls, timeoutsLeft, fouledOut, eligibleBench, REASONS, ftText,
+  teamFouls, timeoutsLeft, fouledOut, eligibleBench, REASONS, ftText, ftPending,
 } from '../engine.js';
 
 const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
@@ -13,7 +13,9 @@ const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 
 export function renderLive(el, g, go) {
   if (g.status === 'setup') return go(`#/game/${g.id}/check`);
   let S = derive(g);
-  let sel = null;            // { side, pid }
+  let ftId = null;           // the foul whose free-throw panel is open
+  let ftBench = false;       // that panel also lists the shooting team's bench
+  let third = null;          // { side, pid }: a 1st-half 3rd foul, so Sub now pre-selects them
   let last = '';
   let ov = null;             // open sheet: { kind: 'seg'|'mid'|'log', … }
   const readOnly = g.status === 'final';
@@ -32,9 +34,16 @@ export function renderLive(el, g, go) {
       case 'seg': return `${slotLabel(a.slot)} began`;
       case 'pts': return `+${e.v}${e.v === 1 ? ' FT' : ''} ${pname(e.side, e.pid)} (${tn})`;
       case 'foul': {
-        const sh = e.shots && e.shots.pid ? ` — ${pname(other(e.side), e.shots.pid)} shoots ${e.shots.res.length}: ${e.shots.res.map(m => (m ? 'made' : 'missed')).join(', ')}` : '';
+        let sh = '';
+        if (e.shots) {
+          const who = e.shots.pid ? pname(other(e.side), e.shots.pid) : 'shooter not picked';
+          const r = (e.shots.res || []);
+          const marks = Array.from({ length: e.shots.n }, (_, i) => (r[i] === true ? 'made' : r[i] === false ? 'missed' : '—')).join(', ');
+          sh = ` — free throws: ${who}: ${marks}`;
+        }
         return `Foul ${pname(e.side, e.pid)} (${tn})${sh}`;
       }
+      case 'ft': return `Free throw ${e.made ? 'made' : 'missed'} ${pname(e.side, e.pid)} (${tn})`;
       case 'to': return `${e.kind === 'F' ? 'Full' : '30-second'} timeout, ${tn}${e.clock ? ' at ' + e.clock : ''}`;
       case 'sub': return `${tn}: out ${e.out.map(id => pname(e.side, id)).join(', ')} → in ${e.in.map(id => pname(e.side, id)).join(', ') || 'nobody'} (${REASONS[e.reason] || e.reason})`;
       case 'poss': return `Alternating possession to ${tn}`;
@@ -97,7 +106,7 @@ export function renderLive(el, g, go) {
     const row = (p, on) => {
       const info = part.players[p.id] || {};
       const out = fouledOut(g, S, side, p.id);
-      const isSel = sel && sel.side === side && sel.pid === p.id;
+      const isSel = ov && ov.kind === 'pmenu' && ov.side === side && ov.pid === p.id;
       const pts = Object.values(S.pts[side][p.id] || {}).flat().reduce((a, b) => a + b, 0);
       let tag = '';
       if (out) tag = `<span class="need out">${S.dq[side][p.id] ? 'DQ' : 'fouled out'}</span>`;
@@ -106,7 +115,7 @@ export function renderLive(el, g, go) {
       else if (!on && info.needs) tag = `<span class="need">needs ${info.needs}</span>`;
       else if (on && info.mustSit) tag = `<span class="need must">must sit next</span>`;
       if (info.lateHalf) tag += ' <span class="pill mut" style="padding:0 6px;font-size:10px">late</span>';
-      return `<div class="lgrid lrow ${on ? 'on' : 'bench'} ${isSel ? 'sel' : ''} ${out ? 'out' : ''}" data-act="sel" data-side="${side}" data-id="${p.id}">
+      return `<div class="lgrid lrow ${on ? 'on' : 'bench'} ${isSel ? 'sel' : ''} ${out ? 'out' : ''}" data-act="pmenu" data-side="${side}" data-id="${p.id}">
         <span class="num">${esc(p.n)}</span>
         <span class="pn">${esc(p.nm)}${p.guest ? ' <span class="gtag">G</span>' : ''}${tag}</span>
         ${segBoxes(side, p.id)}${foulBoxes(S.fouls[side][p.id] || 0)}
@@ -125,7 +134,6 @@ export function renderLive(el, g, go) {
 
   // ------------------------------------------------------------ the screen
   function draw() {
-    const sp = sel && P(sel.side, sel.pid);
     const diff = Math.abs(S.score.home - S.score.vis);
     const flags = S.flags.length;
     const half = halfOf(S.slot);
@@ -140,13 +148,13 @@ export function renderLive(el, g, go) {
       ${flags ? `<div class="flagbar">ⓘ ${flags} mid-segment substitution${flags === 1 ? '' : 's'} for the officials to confirm the segment credit — settle ${flags === 1 ? 'it' : 'them'} on the end-of-game screen.</div>` : ''}
       ${diff >= g.rules.diff ? `<div class="flagbar" style="background:#fffbeb;border-color:#fde68a;color:#78350f">Lead of ${diff} (≥ ${g.rules.diff}): point-differential rules apply — no fast break, no pressing.${half === 2 ? ' Once both teams have met participation, the clock no longer stops for whistles or free throws.' : ''}</div>` : ''}
       <div class="lmain">${panel('home')}${panel('vis')}</div>
+      ${ftPanel()}
       <div class="actbar">
-        <div class="selchip">${sp ? `<b>#${esc(sp.n)} ${esc(sp.nm)}</b><span style="color:${T(sel.side).color};font-weight:700">${esc(T(sel.side).name)}</span>` : '<b style="color:#94a3b8">Tap a player</b><span class="muted">then what happened</span>'}</div>
-        <button class="act" data-act="pts" data-v="1" ${sp && !readOnly ? '' : 'disabled'}>+1 <small>FT</small></button>
-        <button class="act" data-act="pts" data-v="2" ${sp && !readOnly ? '' : 'disabled'}>+2</button>
-        ${g.rules.threePoint ? `<button class="act" data-act="pts" data-v="3" ${sp && !readOnly ? '' : 'disabled'}>+3</button>` : ''}
-        <button class="act foul" data-act="foul" ${sp && !readOnly ? '' : 'disabled'}>Foul</button>
-        <div class="rt"><div class="last">${esc(last)}</div>
+        <div class="selchip">${last ? `<span class="lastln">${esc(last)}</span>` : '<b style="color:#94a3b8">Tap +2, +3 or +Foul</b><span class="muted">or tap a player</span>'}</div>
+        <button class="act" data-act="pick" data-v="2" ${readOnly ? 'disabled' : ''}>+2</button>
+        ${g.rules.threePoint ? `<button class="act" data-act="pick" data-v="3" ${readOnly ? 'disabled' : ''}>+3</button>` : ''}
+        <button class="act foul" data-act="pick" data-v="foul" ${readOnly ? 'disabled' : ''}>+Foul</button>
+        <div class="rt">
           <button class="ghost" data-act="undo" ${g.events.length > 1 && !readOnly ? '' : 'disabled'}>↶ Undo</button>
           <button class="ghost" data-act="log">☰ Log</button>
           <button class="ghost" data-act="more">⋯</button></div>
@@ -197,20 +205,19 @@ export function renderLive(el, g, go) {
     // Players who fouled out must come off: pre-select them.
     for (const side of SIDES) ov.st[side].out = S.court[side].filter(id => fouledOut(g, S, side, id));
     ov.zoneOf = (side, id) => (S.court[side].includes(id) ? 'out' : 'in');
-    sel = null; draw();
+    draw();
   }
   function openMid(side) {
     ov = { kind: 'mid', side, st: { [side]: { out: [], in: [] } }, reason: null };
     ov.st[side].out = S.court[side].filter(id => fouledOut(g, S, side, id));
     if (ov.st[side].out.length) ov.reason = S.dq[side][ov.st[side].out[0]] ? 'dq' : 'dq';
-    else if (sel && sel.side === side && S.court[side].includes(sel.pid)) {
-      ov.st[side].out = [sel.pid];
-      const f = S.fouls[side][sel.pid] || 0;
-      if (f >= 3 && halfOf(S.slot) === 1) ov.reason = 'foul3';
+    else if (third && third.side === side && S.court[side].includes(third.pid) && halfOf(S.slot) === 1) {
+      ov.st[side].out = [third.pid];
+      ov.reason = 'foul3';
     }
     if (!ov.reason && freeSub(g, S, side)) ov.reason = 'free';
     ov.zoneOf = (s, id) => (S.court[s].includes(id) ? 'out' : 'in');
-    sel = null; draw();
+    draw();
   }
 
   function teamColumn(side, mid) {
@@ -243,51 +250,92 @@ export function renderLive(el, g, go) {
       ${swapLine(side, st)}${info}</div>`;
   }
 
-  function foulSheet() {
-    const side = ov.side, shootSide = other(side), t = T(side), st = T(shootSide);
-    const f = (S.fouls[side][ov.pid] || 0) + 1, tf = teamFouls(g, S, side).count + 1;
+  // Players to pick from: the court first, the bench when asked for.
+  function pickList(side, bench) {
+    const court = S.court[side].map(id => P(side, id)).filter(Boolean).sort(jerseySort);
+    const rest = bench ? playingRoster(T(side)).filter(p => !S.court[side].includes(p.id)).sort(jerseySort) : [];
+    return [...court, ...rest];
+  }
+  const ptsOf = (side, pid) => Object.values(S.pts[side][pid] || {}).flat().reduce((a, b) => a + b, 0);
+
+  function pickSheet() {
+    const foul = ov.v === 'foul';
+    const col = side => {
+      const t = T(side);
+      const chips = pickList(side, ov.bench).map(p => {
+        const f = S.fouls[side][p.id] || 0;
+        const sub = (S.court[side].includes(p.id) ? 'on the court' : 'bench') + (foul ? ` · ${f} foul${f === 1 ? '' : 's'}` : ` · ${ptsOf(side, p.id)} pts`);
+        return `<button class="chip" data-act="pickp" data-side="${side}" data-id="${p.id}" style="--tc:${t.color}"><span class="num">${esc(p.n)}</span><span class="tx"><div class="cn">${esc(p.nm)}</div><div class="cs">${sub}</div></span></button>`;
+      }).join('');
+      return `<div class="pcol" style="--tc:${t.color}"><div class="pch"><span class="sw"></span>${esc(t.name)}</div><div class="pchips">${chips}</div></div>`;
+    };
+    return `<div class="overlay"><div class="sheet" style="width:min(940px,100%)">
+      <div class="shd"><h2>${foul ? 'Who fouled?' : `Who scored? +${ov.v}`}</h2><p>Tap the player.</p></div>
+      <div class="sbody"><div class="pcols">${col('home')}${col('vis')}</div>
+        ${ov.bench ? '' : '<button class="linkish" data-act="pickbench">Show the bench too</button>'}</div>
+      <div class="sfoot"><span class="fmsg"></span><button class="ghost" data-act="close">Cancel</button></div></div></div>`;
+  }
+
+  function playerMenu() {
+    const p = P(ov.side, ov.pid), t = T(ov.side), ft = ftText(S, ov.side, ov.pid);
+    const head = `${esc(t.name)} · ${ptsOf(ov.side, ov.pid)} pts · ${S.fouls[ov.side][ov.pid] || 0} fouls${ft ? ' · FT ' + ft : ''}`;
+    const body = ov.step === 'ft'
+      ? `<p class="fth">Free throw — did it go in?</p><div class="ftrow"><button class="ftbig made" data-act="pft" data-m="1">✓ Made</button><button class="ftbig missed" data-act="pft" data-m="0">✗ Missed</button></div>`
+      : `<div class="pmenu"><button class="act" data-act="pmpts" data-v="2">+2</button>${g.rules.threePoint ? '<button class="act" data-act="pmpts" data-v="3">+3</button>' : ''}
+          <button class="act foul" data-act="pmfoul">+Foul</button><button class="act ft" data-act="pmft">+Free Throw</button></div>`;
+    return `<div class="overlay"><div class="sheet" style="width:min(600px,100%)">
+      <div class="shd"><h2 style="display:flex;align-items:center;gap:10px"><span class="num" style="--tc:${t.color}">${esc(p.n)}</span>${esc(p.nm)}</h2><p>${head}</p></div>
+      <div class="sbody">${body}</div>
+      <div class="sfoot"><span class="fmsg"></span>${ov.step === 'ft' ? '<button class="ghost" data-act="pmback">‹ Back</button>' : ''}<button class="ghost" data-act="close">Cancel</button></div></div></div>`;
+  }
+
+  function shootSheet() {
+    const ev = g.events.find(e => e.id === ov.id);
+    if (!ev) return '';
+    const side = ev.side, t = T(side), st = T(other(side));
+    const f = S.fouls[side][ev.pid] || 0, tf = teamFouls(g, S, side).count, per = g.rules.bonusPer === 'half' ? 'half' : 'quarter';
     const bonus = tf >= g.rules.bonusAt;
-    const yn = (on, act, label, cls) => `<button class="ftbig ${cls} ${on ? 'on' : ''}" data-act="${act}">${label}</button>`;
-    let h = `<div class="ftrow">${yn(ov.shooting === false, 'ftno', 'No — no free throws', 'no')}${yn(ov.shooting === true, 'ftyes', 'Yes — free throws', 'yes')}</div>`;
-    if (bonus) h += `<div class="credit">${esc(t.name)} have ${tf} team fouls this ${g.rules.bonusPer === 'half' ? 'half' : 'quarter'}: ${esc(st.name)} shoot 2 on any foul. Choose <b>Yes</b> to record them.</div>`;
-    if (ov.shooting) {
-      const onCourt = S.court[shootSide].map(id => P(shootSide, id)).filter(Boolean).sort(jerseySort);
-      const bench = ov.bench ? playingRoster(st).filter(p => !S.court[shootSide].includes(p.id)).sort(jerseySort) : [];
-      const chipOf = p => `<button class="chip ${ov.shooter === p.id ? 'in' : ''}" data-act="shooter" data-id="${p.id}" style="--tc:${st.color}">
-        <span class="num">${esc(p.n)}</span><span class="tx"><div class="cn">${esc(p.nm)}</div><div class="cs">${S.court[shootSide].includes(p.id) ? 'on the court' : 'bench'}${ftText(S, shootSide, p.id) ? ' · FT ' + ftText(S, shootSide, p.id) : ''}</div></span></button>`;
-      h += `<h3 class="fth">How many shots?</h3><div class="reasons">${[1, 2, 3].map(n => `<button data-act="ftn" data-n="${n}" class="${ov.n === n ? 'on' : ''}">${n} shot${n > 1 ? 's' : ''}</button>`).join('')}</div>
-        <div class="note">1 after a made basket (and-one) · 2 on a missed 2-point try or in the bonus · 3 on a missed 3-point try</div>
-        <h3 class="fth">Who shoots? <span>${esc(st.name)}</span></h3><div class="chips ftchips">${onCourt.map(chipOf).join('')}${bench.map(chipOf).join('')}</div>
-        ${ov.bench ? '' : '<button class="linkish" data-act="ftbench">Shooter not on the court (technical)? Show the bench</button>'}`;
-      if (ov.n && ov.shooter) {
-        let rows = '';
-        for (let i = 0; i < ov.n; i++) {
-          const r = ov.res[i];
-          rows += `<div class="shot"><span class="sl">Shot ${i + 1}</span>
-            <button class="mk ${r === true ? 'on' : ''}" data-act="shot" data-i="${i}" data-m="1">✓ Made</button>
-            <button class="ms ${r === false ? 'on' : ''}" data-act="shot" data-i="${i}" data-m="0">✗ Missed</button></div>`;
-        }
-        h += `<h3 class="fth">Each shot <span>${esc(pname(shootSide, ov.shooter))}</span></h3><div class="shots">${rows}</div>`;
-      }
+    return `<div class="overlay"><div class="sheet" style="width:min(640px,100%)">
+      <div class="shd"><h2>Foul on ${esc(pname(side, ev.pid))}</h2><p>Recorded: ${ord(f)} personal · ${esc(t.name)} team foul ${tf} this ${per}.</p></div>
+      <div class="sbody"><p class="fth">Shooting foul — free throws?</p>
+        <div class="ftrow"><button class="ftbig no" data-act="shootno">No</button><button class="ftbig yes" data-act="shootyes">Yes — free throws</button></div>
+        ${bonus ? `<div class="credit">${esc(t.name)} have ${tf} team fouls this ${per}: ${esc(st.name)} shoot 2 on any foul.</div>` : ''}</div></div></div>`;
+  }
+
+  // The free-throw panel: docked above the buttons, the game stays usable. Shooter, number
+  // of shots and each made/missed can be changed while the shots are taken, and later from
+  // the Log.
+  const ftEv = () => (ftId ? g.events.find(e => e.id === ftId && e.type === 'foul' && e.shots) : null);
+  function ftPanel() {
+    const ev = ftEv();
+    if (!ev || readOnly) return '';
+    const side = other(ev.side), st = T(side), sh = ev.shots;
+    const chips = pickList(side, ftBench).map(p => `<button class="fsh ${sh.pid === p.id ? 'on' : ''}" data-act="ftshooter" data-id="${p.id}"><span class="num">${esc(p.n)}</span>${esc(p.nm)}</button>`).join('');
+    let shots = '';
+    for (let i = 0; i < sh.n; i++) {
+      const r = sh.res[i];
+      shots += `<span class="fshot"><b>${i + 1}</b><button class="mk ${r === true ? 'on' : ''}" data-act="ftshot" data-i="${i}" data-m="1">✓ Made</button><button class="ms ${r === false ? 'on' : ''}" data-act="ftshot" data-i="${i}" data-m="0">✗ Missed</button></span>`;
     }
-    const done = ov.shooting && ov.n && ov.shooter && ov.res.length === ov.n && ov.res.every(x => x === true || x === false);
-    const made = done ? ov.res.filter(Boolean).length : 0;
-    const msg = ov.shooting == null ? 'Was it a shooting foul?' : !ov.n ? 'How many shots?' : !ov.shooter ? 'Who shoots?' : !done ? 'Mark each shot made or missed.' : `${made} of ${ov.n} made.`;
-    return `<div class="overlay"><div class="sheet" style="width:min(820px,100%)">
-      <div class="shd"><h2>Foul — ${esc(pname(side, ov.pid))} (${esc(t.name)})</h2>
-        <p>${ord(f)} personal foul · ${esc(t.name)} team foul ${tf} this ${g.rules.bonusPer === 'half' ? 'half' : 'quarter'}. Was it a shooting foul?</p></div>
-      <div class="sbody">${h}</div>
-      <div class="sfoot"><span class="fmsg">${esc(msg)}</span>
-        <button class="ghost" data-act="close">Cancel</button><button class="primary" data-act="ftok" ${done ? '' : 'disabled'}>Record foul and shots</button></div></div></div>`;
+    const marked = (sh.res || []).slice(0, sh.n).filter(x => x === true || x === false), made = marked.filter(Boolean).length;
+    const status = !sh.pid ? 'Pick who shoots.' : marked.length < sh.n ? `${made} of ${marked.length} made · ${sh.n - marked.length} to go` : `Done: ${made} of ${sh.n} made.`;
+    return `<div class="ftpanel" style="--tc:${st.color}">
+      <div class="ftph"><b>Free throws</b><span>foul on ${esc(pname(ev.side, ev.pid))} (${esc(T(ev.side).name)})</span><span class="fst ${ftPending(ev) ? '' : 'ok'}">${esc(status)}</span>
+        <button class="linkish" data-act="ftnone">Not a shooting foul</button><button class="primary" data-act="ftdone">Done</button></div>
+      <div class="ftr"><span class="fl">Who shoots<small>${esc(st.name)}</small></span><div class="fshs">${chips}${ftBench ? '' : '<button class="linkish" data-act="ftbench">Bench…</button>'}</div></div>
+      <div class="ftr"><span class="fl">Shots</span><div class="seg3">${[1, 2, 3].map(n => `<button data-act="ftn" data-n="${n}" class="${sh.n === n ? 'on' : ''}">${n}</button>`).join('')}</div><div class="fshots">${shots}</div></div>
+    </div>`;
   }
 
   function drawSheet() {
-    if (ov.kind === 'foul') return foulSheet();
+    if (ov.kind === 'pick') return pickSheet();
+    if (ov.kind === 'pmenu') return playerMenu();
+    if (ov.kind === 'shoot') return shootSheet();
     if (ov.kind === 'log') {
       const rows = S.annotated.slice().reverse().map((a, idx) => {
         const lastOne = idx === 0;
         const deletable = !['start', 'seg', 'sub'].includes(a.ev.type) || (lastOne && a.ev.type !== 'start');
         return `<div class="logrow"><span class="when">${a.ev.type === 'start' ? 'Q1 · Seg 1' : esc(slotLabel(a.slot))}</span><span class="what">${esc(describe(a))}</span>
+          ${a.ev.type === 'foul' && !readOnly ? `<button class="del ftb" data-act="logft" data-id="${a.ev.id}">${a.ev.shots ? 'Free throws' : '+ Free throws'}</button>` : ''}
           ${deletable && !readOnly ? `<button class="del" data-act="logdel" data-id="${a.ev.id}">Delete</button>` : ''}</div>`;
       }).join('');
       return `<div class="overlay"><div class="sheet narrow" style="width:min(760px,100%);height:100%">
@@ -331,47 +379,72 @@ export function renderLive(el, g, go) {
         <button class="ghost" data-act="close">Cancel</button><button class="primary" data-act="midok" ${ok ? '' : 'disabled'}>Confirm substitution</button></div></div></div>`;
   }
 
-  // A foul, with the free throws it led to (shots = { pid, res: [made…] } or null).
-  function recordFoul(shots) {
-    const { side, pid } = ov;
-    ov = null;
-    add(shots ? { type: 'foul', side, pid, shots } : { type: 'foul', side, pid });
+  function scoreFor(side, pid, v) {
+    add({ type: 'pts', side, pid, v });
+    if (!S.court[side].includes(pid)) toast(`Note: ${pname(side, pid)} is on the bench.`);
+    last = `Last: +${v} ${pname(side, pid)} (${T(side).name})`;
+    draw();
+  }
+  // The foul is saved at once; the shooting question follows.
+  function foulFor(side, pid) {
+    add({ type: 'foul', side, pid });
+    const id = g.events[g.events.length - 1].id;
     const f = S.fouls[side][pid], tf = teamFouls(g, S, side);
-    const sh = shots ? `; ${pname(other(side), shots.pid)} made ${shots.res.filter(Boolean).length} of ${shots.res.length}` : '';
-    last = `Last: foul ${pname(side, pid)} — ${ord(f)} personal, team ${tf.count}${sh}`;
+    last = `Last: foul ${pname(side, pid)} — ${ord(f)} personal, team ${tf.count}`;
+    third = f === 3 && halfOf(S.slot) === 1 ? { side, pid } : third;
     if (f >= g.rules.foulOut) toast(`${pname(side, pid)} has ${f} fouls — out of the game. Use ⇄ Sub now.`, 3500);
     else if (f === 3 && halfOf(S.slot) === 1) toast(`3rd foul: ${pname(side, pid)} may be replaced now (⇄ Sub now).`, 3200);
     else if (tf.count === g.rules.bonusAt) toast(`${T(side).name}' ${ord(tf.count)} team foul — ${T(other(side)).name} in the bonus (2 shots).`, 3200);
-    sel = null; draw();
+    ov = { kind: 'shoot', id };
+    draw();
+  }
+  function ftEdit(fn) {
+    const ev = ftEv();
+    if (!ev) { ftId = null; draw(); return; }
+    if (fn(ev.shots) === null) { delete ev.shots; ftId = null; }
+    S = derive(g); save();
+    if (ev.shots) {
+      const r = ev.shots.res.slice(0, ev.shots.n).filter(x => x === true || x === false);
+      last = `Free throws: ${ev.shots.pid ? pname(other(ev.side), ev.shots.pid) : 'shooter not picked'} ${r.filter(Boolean).length} of ${r.length} made`;
+    } else last = `Foul ${pname(ev.side, ev.pid)}: no free throws`;
+    draw();
   }
 
   // ------------------------------------------------------------ actions
   draw();
   bind(el, {
-    sel: b => { if (readOnly) return; const side = b.dataset.side, pid = b.dataset.id; sel = sel && sel.side === side && sel.pid === pid ? null : { side, pid }; draw(); },
-    pts: b => {
-      if (!sel) return;
-      const v = +b.dataset.v, { side, pid } = sel;
-      add({ type: 'pts', side, pid, v });
-      if (!S.court[side].includes(pid)) toast(`Note: ${pname(side, pid)} is on the bench.`);
-      last = `Last: +${v} ${pname(side, pid)} (${T(side).name})`;
-      sel = null; draw();
+    pmenu: b => { if (readOnly) return; ov = { kind: 'pmenu', side: b.dataset.side, pid: b.dataset.id, step: 'menu' }; draw(); },
+    pmpts: b => { const { side, pid } = ov; ov = null; scoreFor(side, pid, +b.dataset.v); },
+    pmfoul: () => { const { side, pid } = ov; ov = null; foulFor(side, pid); },
+    pmft: () => { ov.step = 'ft'; draw(); },
+    pmback: () => { ov.step = 'menu'; draw(); },
+    pft: b => {
+      const { side, pid } = ov, made = b.dataset.m === '1';
+      ov = null; add({ type: 'ft', side, pid, made });
+      last = `Last: free throw ${made ? 'made' : 'missed'}, ${pname(side, pid)}`; draw();
     },
-    foul: () => {
-      if (!sel) return;
-      const { side, pid } = sel;
-      const bonus = teamFouls(g, S, side).count + 1 >= g.rules.bonusAt;
-      ov = { kind: 'foul', side, pid, shooting: null, n: bonus ? 2 : 0, shooter: null, res: [], bench: false };
+    pick: b => { if (readOnly) return; const v = b.dataset.v; ov = { kind: 'pick', v: v === 'foul' ? 'foul' : +v, bench: false }; draw(); },
+    pickbench: () => { ov.bench = true; draw(); },
+    pickp: b => { const side = b.dataset.side, pid = b.dataset.id, v = ov.v; ov = null; if (v === 'foul') foulFor(side, pid); else scoreFor(side, pid, v); },
+    shootno: () => { ov = null; draw(); },
+    shootyes: () => {
+      const ev = g.events.find(e => e.id === ov.id);
+      ov = null;
+      if (ev) { ev.shots = { pid: null, n: 2, res: [] }; S = derive(g); save(); ftId = ev.id; ftBench = false; }
       draw();
     },
-    ftno: () => recordFoul(null),
-    ftyes: () => { ov.shooting = true; draw(); },
-    ftn: b => { ov.n = +b.dataset.n; ov.res = ov.res.slice(0, ov.n); draw(); },
-    ftbench: () => { ov.bench = true; draw(); },
-    shooter: b => { ov.shooter = b.dataset.id; draw(); },
-    shot: b => { ov.res[+b.dataset.i] = b.dataset.m === '1'; draw(); },
-    ftok: () => recordFoul({ pid: ov.shooter, res: ov.res.slice(0, ov.n) }),
-
+    ftshooter: b => ftEdit(sh => { sh.pid = b.dataset.id; }),
+    ftn: b => ftEdit(sh => { sh.n = +b.dataset.n; }),
+    ftshot: b => ftEdit(sh => { const i = +b.dataset.i, m = b.dataset.m === '1'; sh.res[i] = sh.res[i] === m ? null : m; }),
+    ftbench: () => { ftBench = true; draw(); },
+    ftnone: () => ftEdit(() => null),
+    ftdone: () => { ftId = null; draw(); },
+    logft: b => {
+      const ev = g.events.find(e => e.id === b.dataset.id);
+      if (!ev) return;
+      if (!ev.shots) { ev.shots = { pid: null, n: 2, res: [] }; S = derive(g); save(); }
+      ftId = ev.id; ftBench = false; ov = null; draw();
+    },
     to: async b => {
       const side = b.dataset.side, kind = b.dataset.kind;
       const r = await modal({ title: `${kind === 'F' ? 'Full (60 s)' : '30-second'} timeout — ${T(side).name}`,
@@ -423,14 +496,17 @@ export function renderLive(el, g, go) {
       if (g.events.length <= 1) return;
       const a = S.annotated[S.annotated.length - 1];
       g.events.pop(); S = derive(g); save();
-      last = `Undid: ${describe(a)}`; sel = null; draw();
+      if (ftId && !ftEv()) ftId = null;
+      last = `Undid: ${describe(a)}`; draw();
     },
     log: () => { ov = { kind: 'log' }; draw(); },
     logdel: async b => {
       const i = g.events.findIndex(e => e.id === b.dataset.id); if (i < 0) return;
       const a = S.annotated[i];
       if (!(await confirmBox('Delete this entry?', describe(a), 'Delete', true))) return;
-      g.events.splice(i, 1); S = derive(g); save(); draw();
+      g.events.splice(i, 1); S = derive(g); save();
+      if (ftId && !ftEv()) ftId = null;
+      draw();
     },
     more: async () => {
       const r = await modal({ title: 'Game', body: `<p class="muted">${esc(T('vis').name)} at ${esc(T('home').name)} · ${esc(g.rules.label)}</p>`,

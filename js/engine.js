@@ -26,6 +26,9 @@ const mark = (obj, pid, slot) => { (obj[pid] || (obj[pid] = new Set())).add(slot
 
 export const ftText = (S, side, pid) => { const f = S.ft[side][pid]; return f ? `${f.made}/${f.att}` : ''; };
 
+// A shooting foul whose shooter or shots are not all entered yet.
+export const ftPending = ev => !!(ev && ev.type === 'foul' && ev.shots && (!ev.shots.pid || (ev.shots.res || []).slice(0, ev.shots.n).filter(x => x === true || x === false).length < ev.shots.n));
+
 export function derive(game) {
   const S = {
     started: false, slot: 0,
@@ -95,9 +98,11 @@ export function derive(game) {
         S.foulList[ev.side].push({ pid: ev.pid, period: periodOf(S.slot), slot: S.slot });
         // A shooting foul (or one in the bonus) carries its free throws: the other team's
         // shooter and, for each shot, whether it went in.
-        if (ev.shots && ev.shots.pid) for (const made of ev.shots.res || []) addFt(other(ev.side), ev.shots.pid, !!made);
+        // Shots not marked yet (null) count for nothing until they are.
+        if (ev.shots && ev.shots.pid) for (const made of (ev.shots.res || []).slice(0, ev.shots.n || 3)) if (made === true || made === false) addFt(other(ev.side), ev.shots.pid, made);
         break;
       }
+      case 'ft': addFt(ev.side, ev.pid, !!ev.made); break;
       case 'to': S.tos[ev.side].push({ kind: ev.kind, period: periodOf(S.slot), clock: ev.clock || '', id: ev.id }); break;
       case 'arrow': S.arrow = ev.side; break;
       case 'poss': S.poss.push(ev.side); S.arrow = other(ev.side); break;

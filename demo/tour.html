@@ -74,7 +74,7 @@ main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;p
 </main>
 <script>
 {
-  const LEO = '[data-act=sel][data-id="demo-hawks-5"]', MARCUS = '[data-act=sel][data-id="demo-hawks-10"]';
+  const MARCUS = '[data-act=pickp][data-id="demo-hawks-10"]';
   const STEPS = [
     { t: 'Home', go: '#/', reset: true,
       x: `<p>Everything lives on the iPad: start a game, keep your saved teams, and look back at the season's games.</p><p>The demo has three made-up 6th-grade teams, one finished game and one in progress.</p>` },
@@ -82,10 +82,13 @@ main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;p
       x: `<p>Tap a status to cycle <b>Playing</b> → <b>Here, not playing</b> → <b>Not here</b>, and tap <b>S</b> to pick starters.</p><p>The line under each team says what every player needs for this game, worked out from the grade and how many are playing. Guests and non-legal uniform numbers are flagged here, before the game starts.</p>` },
     { t: 'The game screen', go: '#/game/demo-live/live', reset: true,
       x: `<p>Q2, segment 1, Hawks up 17–13. Each row shows the segments a player has played (green), fouls and points.</p><p>A yellow <b>needs 1</b> means that player still owes a segment before the end of Q3. Team fouls with the bonus, timeouts left and the possession arrow are in the scoreboard.</p>` },
-    { t: 'Scoring and fouls', go: '#/game/demo-live/live', steps: [{ click: MARCUS }],
-      x: `<p>Tap a player, then <b>+1</b>, <b>+2</b>, <b>+3</b> or <b>Foul</b>. <b>Undo</b> takes back the last entry, and <b>Log</b> shows the whole game.</p><p><b>Foul</b> asks whether it was a shooting foul. If it was: how many shots, who shoots, and whether each one went in, so missed free throws are kept too (<b>FT 1/3</b> beside a player's points).</p>`,
-      try: 'Marcus is picked. Tap +2 on the iPad.', show: [{ click: '[data-act=pts][data-v="2"]' }] },
-    { t: 'A 3rd foul in the 1st half', go: '#/game/demo-live/live', steps: [{ click: LEO }, { click: '[data-act=mid][data-side=home]' }],
+    { t: 'Scoring', go: '#/game/demo-live/live', steps: [{ click: '[data-act=pick][data-v="2"]' }],
+      x: `<p>Tap <b>+2</b> or <b>+3</b>, then the player who scored. Or tap a player's row first: it offers <b>+2</b>, <b>+3</b>, <b>+Foul</b> and <b>+Free Throw</b> (made or missed).</p><p><b>Undo</b> takes back the last entry, and <b>Log</b> shows the whole game.</p>`,
+      try: 'The +2 picker is open. Tap Marcus.', show: [{ click: MARCUS }] },
+    { t: 'A shooting foul', go: '#/game/demo-live/live', steps: [{ click: '[data-act=pick][data-v="foul"]' }, { click: '[data-act=pickp][data-id="demo-foxes-2"]' }, { click: '[data-act=shootyes]' }],
+      x: `<p><b>+Foul</b> asks who fouled and records it at once, then asks whether it was a shooting foul.</p><p>If it was, a free-throw panel stays above the buttons while the shots are taken: pick who shoots, how many shots, and ✓ or ✗ for each. Any of it can be changed as it happens, and later from the Log.</p>`,
+      try: 'Mateo fouled. Pick a Hawks shooter, then mark each shot.' },
+    { t: 'A 3rd foul in the 1st half', go: '#/game/demo-live/live', steps: [{ click: '[data-act=mid][data-side=home]' }, { click: '[data-act=chip][data-id="demo-hawks-5"]' }],
       x: `<p>Leo has just picked up his 3rd foul. Tap who comes in for him and confirm.</p><p>He keeps the credit for the segment; his replacement plays the rest of it but isn't marked, as the rulebook says. Injuries, technicals and disqualifications work the same way, with their own rule.</p>` },
     { t: 'At the horn', go: '#/game/demo-live/live', steps: [{ click: '[data-act=next]' }],
       x: `<p>At every segment change, tap who goes <b>out</b> and who comes <b>in</b>. Everyone else stays on the court.</p><p>Players who still owe a segment are marked, and the app warns you while there is still time. If a minimum can't be met any more, it says so: tell the officials and the site director.</p>` },

@@ -1,7 +1,7 @@
 // Offline support: the whole app is cached on first visit, so it opens in a gym with no
 // Wi-Fi. Bump VERSION on every release; the new files are fetched in the background and
 // used from the next launch. Game data is not here — it lives in localStorage.
-const VERSION = 'score-sheet-v1.1.1';
+const VERSION = 'score-sheet-v1.2.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/ui.js', 'js/store.js', 'js/rules.js', 'js/engine.js', 'js/print.js', 'js/demo.js',

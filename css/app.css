@@ -296,3 +296,40 @@ table.pl .segs i{cursor:pointer}
 .shot .mk.on{background:var(--ok);border-color:var(--ok);color:#fff}
 .shot .ms.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .lrow .pts .ftm{display:block;font-size:10px;font-weight:700;color:var(--mut);line-height:1;margin-bottom:1px}
+
+/* Action-first entry: who scored / who fouled pickers, the player menu, the free-throw panel */
+.selchip .lastln{font-size:13px;color:#334155;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.act.ft{background:#0e7490}
+.pcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pch{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;margin:2px 0 8px}
+.pch .sw{width:12px;height:12px;border-radius:3px;background:var(--tc)}
+.pchips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pchips .chip{border-color:color-mix(in srgb,var(--tc) 30%,#e2e8f0)}
+.pmenu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pmenu .act{width:100%;height:84px;font-size:26px}
+.ftbig.made{border-color:#bbf7d0;color:var(--ok)} .ftbig.missed{border-color:#fecaca;color:var(--bad)}
+.ftpanel{flex-shrink:0;background:#fff;border-top:4px solid var(--tc);box-shadow:0 -6px 18px rgba(15,23,42,.08);padding:8px 14px 10px;display:grid;gap:6px}
+.ftph{display:flex;align-items:center;gap:10px;font-size:14px}
+.ftph b{font-size:16px}
+.ftph .fst{margin-left:auto;font-weight:700;color:var(--warn)} .ftph .fst.ok{color:var(--ok)}
+.ftph .primary{min-height:40px;padding:0 18px}
+.ftr{display:flex;align-items:center;gap:10px}
+.ftr .fl{width:96px;flex-shrink:0;font-weight:800;font-size:14px;line-height:1.15}
+.ftr .fl small{display:block;font-weight:600;color:var(--mut);font-size:11px}
+.fshs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fsh{display:inline-flex;align-items:center;gap:6px;border:2px solid #e2e8f0;background:#fff;border-radius:10px;padding:4px 10px 4px 4px;min-height:44px;font-weight:700;font-size:14px}
+.fsh .num{width:30px;height:30px;font-size:14px;background:var(--tc)}
+.fsh.on{background:var(--tc);border-color:var(--tc);color:#fff}
+.fsh.on .num{box-shadow:0 0 0 2px #fff}
+.seg3{display:inline-flex;border:2px solid #e2e8f0;border-radius:10px;overflow:hidden;flex-shrink:0}
+.seg3 button{border:0;background:#fff;min-width:46px;min-height:44px;font-weight:800;font-size:17px}
+.seg3 button+button{border-left:2px solid #e2e8f0}
+.seg3 button.on{background:var(--ink);color:#fff}
+.fshots{display:flex;gap:14px;flex-wrap:wrap;margin-left:8px}
+.fshot{display:inline-flex;align-items:center;gap:6px}
+.fshot b{font-size:15px;width:16px;text-align:right}
+.fshot button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #e2e8f0;background:#fff;font-weight:800;font-size:15px}
+.fshot .mk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.fshot .ms.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.logrow .ftb{color:#0e7490;border-color:#a5f3fc}
+.shd h2 .num{width:36px;height:32px;font-size:16px}

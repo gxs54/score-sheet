@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { presetFor } from '../js/rules.js';
-import { ftText, derive, participation, freeSub, nextStep, subProblem, teamFouls, timeoutsLeft, startCheck, summaryText } from '../js/engine.js';
+import { ftText, ftPending, derive, participation, freeSub, nextStep, subProblem, teamFouls, timeoutsLeft, startCheck, summaryText } from '../js/engine.js';
 
 let n = 0;
 const ev = (type, o = {}) => ({ id: 'e' + (++n), t: n, type, ...o });
@@ -210,4 +210,31 @@ test('three missed free throws score nothing but still count as tries', () => {
   const S = derive(g);
   assert.equal(S.score.vis, 0);
   assert.equal(ftText(S, 'vis', 'v2'), '0/3');
+});
+
+test('free throws can be entered as they happen: unmarked shots count for nothing yet', () => {
+  const g = makeGame(); startWith(g);
+  const foul = ev('foul', { side: 'vis', pid: 'v0', shots: { pid: null, n: 2, res: [] } });
+  g.events.push(foul);
+  assert.equal(ftPending(foul), true);
+  assert.equal(derive(g).score.home, 0);
+  foul.shots.pid = 'h1'; foul.shots.res = [true, null];
+  let S = derive(g);
+  assert.equal(S.score.home, 1); assert.equal(ftText(S, 'home', 'h1'), '1/1'); assert.equal(ftPending(foul), true);
+  foul.shots.res[1] = false;
+  S = derive(g);
+  assert.equal(ftText(S, 'home', 'h1'), '1/2'); assert.equal(ftPending(foul), false);
+  foul.shots.n = 1;                                  // corrected: it was an and-one
+  S = derive(g);
+  assert.equal(ftText(S, 'home', 'h1'), '1/1'); assert.equal(ftPending(foul), false);
+  foul.shots.pid = 'h2';                             // corrected: wrong shooter
+  S = derive(g);
+  assert.equal(ftText(S, 'home', 'h1'), ''); assert.equal(ftText(S, 'home', 'h2'), '1/1');
+});
+
+test('a free throw entered on its own can be a miss', () => {
+  const g = makeGame(); startWith(g);
+  g.events.push(ev('ft', { side: 'vis', pid: 'v3', made: false }), ev('ft', { side: 'vis', pid: 'v3', made: true }));
+  const S = derive(g);
+  assert.equal(S.score.vis, 1); assert.equal(ftText(S, 'vis', 'v3'), '1/2');
 });
