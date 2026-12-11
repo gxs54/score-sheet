@@ -44,7 +44,7 @@ Pages on a free GitHub account needs a public repo, so nothing private goes in i
 
 ## The demo
 
-`node scripts/build-demo.mjs` writes `dist/demo/`:
+`node scripts/build-demo.mjs` writes `tour/`, which is committed so GitHub Pages serves it at https://gxs54.github.io/score-sheet/tour/ (rebuild and commit it with every release):
 - `app.html` is the whole app in one file with demo mode on.
 - `index.html` is the guided tour from `demo/tour.html`.
 

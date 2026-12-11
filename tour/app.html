@@ -1,0 +1,2319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1180">
+<title>Score Sheet — demo app</title>
+<style>:root{
+  --ink:#0f172a; --mut:#64748b; --line:#e2e8f0; --bg:#f1f5f9; --card:#fff;
+  --ok:#16a34a; --okSoft:#dcfce7; --warn:#b45309; --warnSoft:#fef3c7; --bad:#dc2626; --badSoft:#fee2e2;
+  --link:#1d4ed8; --fill:#1e40af;
+  --st: env(safe-area-inset-top,0px); --sb: env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%}
+body{background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%}
+input,textarea,select{-webkit-user-select:text;user-select:text}
+button{font-family:inherit;cursor:pointer;touch-action:manipulation;color:inherit}
+#app{position:fixed;inset:0;display:flex;flex-direction:column;padding-top:var(--st);padding-bottom:var(--sb)}
+.scr{flex:1;min-height:0;display:flex;flex-direction:column}
+
+/* ---------- shared pieces ---------- */
+.hdr{height:58px;flex-shrink:0;display:flex;align-items:center;padding:0 16px;gap:12px;background:#fff;border-bottom:1px solid var(--line)}
+.hdr h1{font-size:20px;margin:0;font-weight:700;flex:1;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hdr .side{min-width:170px;display:flex;gap:8px}
+.hdr .side.r{justify-content:flex-end}
+.back{color:var(--link);font-weight:600;font-size:16px;background:none;border:0;padding:10px 4px;text-align:left}
+.primary{background:var(--ink);color:#fff;border:0;border-radius:12px;padding:12px 20px;font-size:16px;font-weight:700;min-height:46px}
+.primary[disabled]{background:#cbd5e1;color:#64748b;cursor:not-allowed}
+.ghost{background:#fff;color:var(--ink);border:1.5px solid #cbd5e1;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:600;min-height:44px}
+.ghost[disabled]{opacity:.45}
+.danger{background:#fff;color:var(--bad);border:1.5px solid #fecaca;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:600;min-height:44px}
+.linkbtn{background:none;border:0;color:var(--link);font-weight:600;font-size:15px;padding:8px 0}
+.body{flex:1;min-height:0;padding:16px 18px;overflow:auto;-webkit-overflow-scrolling:touch}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border-radius:16px;border:1px solid var(--line);padding:14px 16px}
+.card h2{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:0 0 10px;font-weight:700}
+.field{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
+.field label{font-size:12px;color:var(--mut);font-weight:600}
+.field input,.field select,.field textarea{border:1.5px solid #cbd5e1;border-radius:10px;padding:10px 12px;font-size:16px;font-weight:500;background:#fff;min-height:44px;font-family:inherit;color:var(--ink);width:100%}
+.field textarea{min-height:70px;resize:vertical}
+.row{display:flex;gap:12px;margin-bottom:10px}
+.row:last-child{margin-bottom:0}
+.seg{display:flex;border:1.5px solid #cbd5e1;border-radius:10px;overflow:hidden;background:#fff}
+.seg button{flex:1;border:0;background:#fff;padding:10px 12px;font-size:16px;font-weight:600;color:var(--ink);border-right:1.5px solid #cbd5e1;min-height:44px}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--ink);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.pill.ok{background:var(--okSoft);color:var(--ok)}
+.pill.warn{background:var(--warnSoft);color:var(--warn)}
+.pill.bad{background:var(--badSoft);color:var(--bad)}
+.pill.mut{background:#e2e8f0;color:#475569}
+.num{display:inline-flex;align-items:center;justify-content:center;border-radius:10px;font-weight:800;color:#fff;flex-shrink:0;background:var(--tc,#334155)}
+.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--tc);flex-shrink:0}
+.muted{color:var(--mut)}
+.note{font-size:13.5px;color:#334155;line-height:1.45}
+.msg{border-radius:10px;padding:8px 11px;font-size:14px;line-height:1.4;margin-top:8px}
+.msg.ok{background:var(--okSoft);color:#14532d}.msg.n{background:#f1f5f9;color:#334155}.msg.w{background:var(--warnSoft);color:#78350f}.msg.bad{background:var(--badSoft);color:#7f1d1d}
+.gtag{font-size:11px;font-weight:800;color:#7c3aed;background:#ede9fe;border-radius:6px;padding:2px 6px}
+.empty{padding:30px;text-align:center;color:var(--mut);font-size:15px}
+.rotate{display:none}
+@media (orientation:portrait) and (max-width:900px){
+  .rotate{display:flex;position:fixed;inset:0;z-index:100;background:var(--ink);color:#fff;align-items:center;justify-content:center;font-size:22px;font-weight:700;text-align:center;padding:40px}
+}
+
+/* ---------- home ---------- */
+.home-top{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.home-top h1{font-size:28px;margin:0;flex:1}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:16px;padding:18px;text-align:left;display:flex;flex-direction:column;gap:6px;min-height:110px}
+.tile b{font-size:19px}.tile span{font-size:14px;color:var(--mut)}
+.tile.main{background:var(--ink);color:#fff;border-color:var(--ink)}.tile.main span{color:#cbd5e1}
+.glist{display:flex;flex-direction:column;gap:8px}
+.gitem{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;text-align:left;width:100%;font-size:15px}
+.gitem .t{flex:1;min-width:0}
+.gitem .t b{display:block;font-size:16px}
+.gitem .sc{font-size:20px;font-weight:800}
+
+/* ---------- teams ---------- */
+.tlist{display:flex;flex-direction:column;gap:6px}
+.tlist button{display:flex;justify-content:space-between;align-items:center;gap:8px;border:1.5px solid #e2e8f0;background:#fff;border-radius:10px;padding:10px 12px;font-size:15px;font-weight:600;text-align:left;min-height:46px}
+.tlist button.on{border-color:var(--ink);background:#f8fafc}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:38px;height:38px;border-radius:10px;border:3px solid #fff;box-shadow:0 0 0 1.5px #cbd5e1}
+.swatches button.on{box-shadow:0 0 0 3px var(--ink)}
+.prow{display:grid;grid-template-columns:90px 1fr 44px;gap:8px;align-items:center;margin-bottom:6px}
+.prow input{border:1.5px solid #cbd5e1;border-radius:10px;padding:9px 11px;font-size:16px;min-height:42px;font-family:inherit;width:100%}
+.prow input.err{border-color:var(--bad);background:#fff1f2}
+.xbtn{width:42px;height:42px;border-radius:10px;border:1.5px solid #e2e8f0;background:#fff;color:var(--mut);font-size:18px}
+
+/* ---------- setup ---------- */
+.rules li{margin:0 0 7px;font-size:14px;line-height:1.38}
+.rules{margin:0;padding-left:18px}
+.teamtile{display:flex;align-items:center;gap:12px;border:2px solid var(--ink);border-radius:14px;padding:12px}
+.swatch{width:44px;height:44px;border-radius:12px;background:var(--tc);flex-shrink:0}
+
+/* ---------- check-in ---------- */
+.ckgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.tcard{background:#fff;border-radius:16px;border:1px solid var(--line);overflow:hidden}
+.tcard .tbar{height:6px;background:var(--tc)}
+.thead{padding:10px 14px 8px;border-bottom:1px solid var(--line)}
+.thead .nm{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px}
+.thead .rule{font-size:13px;margin-top:6px;background:#f8fafc;border-radius:8px;padding:6px 9px;line-height:1.35}
+.crow{display:grid;grid-template-columns:44px 1fr 150px 50px 46px;align-items:center;gap:8px;padding:0 12px;min-height:44px;border-bottom:1px solid #f1f5f9;font-size:15px}
+.crow .num{width:36px;height:30px;font-size:14px}
+.crow.dim{color:#94a3b8}.crow.dim .num{background:#cbd5e1}
+.crow.err{background:#fff1f2}
+.crow .why{font-size:12px;color:var(--warn)}
+.st{border:0;border-radius:8px;padding:7px 8px;font-size:13px;font-weight:700;text-align:left;min-height:34px}
+.st.p{background:var(--okSoft);color:var(--ok)}.st.n{background:var(--warnSoft);color:var(--warn)}.st.a{background:#e2e8f0;color:#64748b}
+.sbtn{width:40px;height:34px;border-radius:8px;border:1.5px solid #cbd5e1;background:#fff;font-weight:800;color:#94a3b8;font-size:14px}
+.sbtn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.sbtn[disabled]{opacity:.35}
+.gbtn{border:1.5px dashed #c4b5fd;background:#fff;border-radius:6px;font-size:11px;font-weight:800;color:#a78bfa;padding:3px 4px}
+.gbtn.on{border-style:solid;background:#ede9fe;color:#7c3aed}
+.glabel{font-size:11px;font-weight:800;letter-spacing:.06em;color:var(--mut);padding:8px 14px 2px;text-transform:uppercase}
+.colhd{display:grid;grid-template-columns:44px 1fr 150px 50px 46px;gap:8px;padding:6px 12px;font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;border-bottom:1px solid var(--line)}
+.addrow{display:flex;gap:8px;padding:8px 12px;align-items:center}
+.addrow input{border:1.5px solid #cbd5e1;border-radius:10px;padding:8px 10px;font-size:15px;min-height:40px;font-family:inherit}
+.probs{padding:0 14px 10px}
+
+/* ---------- live ---------- */
+.sboard{flex-shrink:0;display:grid;grid-template-columns:1fr 300px 1fr;background:#0f172a;color:#fff;min-height:122px}
+.sbt{display:flex;align-items:stretch;padding:10px 14px;gap:12px;min-width:0}
+.sbt.v{flex-direction:row-reverse}
+.sbt .meta{flex:1;display:flex;flex-direction:column;gap:7px;min-width:0}
+.sbt.v .meta{align-items:flex-end}
+.sbt .tn{font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;white-space:nowrap;overflow:hidden}
+.sbt .tn .tag{font-size:10px;font-weight:800;letter-spacing:.08em;background:#334155;border-radius:5px;padding:2px 6px}
+.sbt .score{font-size:64px;font-weight:800;line-height:1;align-self:center;min-width:100px;text-align:center}
+.tfr{display:flex;align-items:center;gap:6px;font-size:12px;color:#cbd5e1;flex-wrap:wrap}
+.sbt.v .tfr{justify-content:flex-end}
+.tfb{display:flex;gap:3px}
+.tfb i{width:15px;height:15px;border-radius:4px;border:1.5px solid #64748b;display:block}
+.tfb i.f{background:#e2e8f0;border-color:#e2e8f0}.tfb i.f5{background:#f59e0b;border-color:#f59e0b}
+.bonus{color:#fbbf24;font-weight:800}
+.tos{display:flex;gap:6px}
+.tob{background:#1e293b;border:1px solid #475569;color:#fff;border-radius:9px;padding:6px 10px;font-size:13px;font-weight:700;display:flex;gap:6px;align-items:center;min-height:36px}
+.tob[disabled]{opacity:.4}
+.pips{display:flex;gap:3px}.pips i{width:8px;height:8px;border-radius:50%;background:#22c55e;display:block}.pips i.u{background:#475569}
+.sbc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border-left:1px solid #1e293b;border-right:1px solid #1e293b;padding:6px}
+.sbc .per{font-size:30px;font-weight:800;line-height:1}
+.sbc .sub{font-size:12px;color:#94a3b8;text-align:center}
+.nextseg{background:#facc15;color:#0f172a;border:0;border-radius:10px;padding:9px 16px;font-weight:800;font-size:15px;min-height:40px}
+.poss{background:none;border:1px solid #475569;color:#e2e8f0;border-radius:999px;padding:5px 11px;font-size:12px;font-weight:600;min-height:30px}
+.diff.hot{color:#fbbf24;font-weight:800}
+.lmain{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:8px 10px}
+.panel{background:#fff;border-radius:14px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.phd{display:flex;align-items:center;gap:8px;padding:6px 10px;border-bottom:1px solid var(--line);flex-shrink:0}
+.phd .ttl{font-weight:800;font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.subbtn{border:1.5px solid var(--ink);background:#fff;border-radius:9px;padding:6px 12px;font-weight:700;font-size:13px;min-height:34px}
+.lgrid{display:grid;grid-template-columns:42px minmax(0,1fr) auto 68px 40px;gap:8px;align-items:center;padding:0 10px}
+.lcol{font-size:10px;font-weight:700;color:var(--mut);letter-spacing:.06em;text-transform:uppercase;height:20px;flex-shrink:0}
+.lsec{font-size:10px;font-weight:800;color:var(--mut);letter-spacing:.08em;padding:3px 10px 2px;text-transform:uppercase;background:#f8fafc;border-top:1px solid var(--line);flex-shrink:0}
+.lrows{flex:1;min-height:0;display:flex;flex-direction:column}
+.lrow{flex:1 1 0;min-height:26px;max-height:52px;border-bottom:1px solid #f1f5f9;position:relative;cursor:pointer}
+.lrow.on{flex-grow:1.3}
+.lrow.on::before{content:"";position:absolute;left:0;top:6px;bottom:6px;width:4px;border-radius:2px;background:var(--tc)}
+.lrow.bench{background:#fafbfc;max-height:40px}
+.lrow .num{width:38px;height:min(32px,80%);font-size:16px}
+.lrow.bench .num{width:34px;height:min(26px,80%);font-size:14px;opacity:.8}
+.lrow.out .num{background:#94a3b8}
+.lrow .pn{font-weight:600;font-size:15px;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden}
+.lrow.bench .pn{font-size:14px;font-weight:500}
+.lrow.sel{background:#fef9c3 !important;outline:2px solid #eab308;outline-offset:-2px}
+.segs{display:flex;gap:2px;align-items:center}
+.segs i{width:14px;height:18px;border-radius:4px;border:1.5px solid #cbd5e1;display:block}
+.segs i.c{background:var(--ok);border-color:var(--ok)}
+.segs i.now{border:2px dashed var(--ok);background:var(--okSoft)}
+.segs i.p{border-color:#86efac;background:repeating-linear-gradient(45deg,#fff,#fff 3px,#dcfce7 3px,#dcfce7 6px)}
+.segs b{width:5px}
+.segs button{padding:0;border:0;background:none}
+.fls{display:flex;gap:2px}
+.fls i{width:11px;height:16px;border-radius:3px;border:1.5px solid #cbd5e1;display:block}
+.fls i.f{background:#334155;border-color:#334155}.fls i.f3{background:#f59e0b;border-color:#f59e0b}.fls i.f5{background:var(--bad);border-color:var(--bad)}
+.pts{font-size:20px;font-weight:800;text-align:right}
+.lrow.bench .pts{font-size:16px;color:#475569}
+.need{font-size:10px;font-weight:800;color:var(--warn);background:var(--warnSoft);border-radius:5px;padding:1px 5px}
+.need.must{color:#fff;background:var(--warn)}
+.need.bad{color:#fff;background:var(--bad)}
+.need.out{color:#fff;background:#64748b}
+.actbar{flex-shrink:0;background:#fff;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 14px}
+.selchip{width:250px;font-size:14px;line-height:1.3;flex-shrink:0}
+.selchip b{font-size:17px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.act{width:112px;height:66px;border-radius:14px;border:0;font-size:24px;font-weight:800;color:#fff;background:var(--ink)}
+.act small{font-size:13px}
+.act.foul{background:#f59e0b;color:#0f172a}
+.act[disabled]{background:#e2e8f0;color:#94a3b8;cursor:not-allowed}
+.actbar .rt{margin-left:auto;display:flex;gap:8px;align-items:center}
+.last{font-size:12px;color:var(--mut);max-width:200px;text-align:right;line-height:1.3}
+.flagbar{background:#eff6ff;border-bottom:1px solid #bfdbfe;color:#1e3a8a;font-size:13.5px;padding:6px 14px;display:flex;gap:10px;align-items:center;flex-shrink:0}
+
+/* ---------- sheets (substitution, log, timeout) ---------- */
+.overlay{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:20;padding:calc(var(--st) + 10px) 10px calc(var(--sb) + 10px)}
+.sheet{width:min(1120px,100%);max-height:100%;background:#f8fafc;border-radius:22px;box-shadow:0 20px 50px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}
+.sheet.narrow{width:min(620px,100%)}
+.sheet .shd{padding:14px 22px 10px;background:#fff;border-bottom:1px solid var(--line);flex-shrink:0}
+.sheet .shd h2{margin:0;font-size:21px}
+.sheet .shd p{margin:4px 0 0;color:#334155;font-size:14.5px}
+.sheet .sbody{flex:1;min-height:0;overflow:auto;padding:12px 16px}
+.scols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.scols.one{grid-template-columns:1fr}
+.steam{background:#fff;border-radius:16px;border:1px solid var(--line);padding:10px 12px}
+.steam .th{display:flex;align-items:center;gap:8px}
+.steam .th .nm{font-weight:800;font-size:17px;flex:1}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.scols.one .chips{grid-template-columns:repeat(5,1fr)}
+.chip{border:2px solid #e2e8f0;background:#fff;border-radius:12px;padding:7px 9px;text-align:left;display:flex;gap:8px;align-items:center;min-height:56px;position:relative;min-width:0}
+.chip .num{width:36px;height:32px;font-size:15px}
+.chip .cn{font-size:14px;font-weight:700;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .cs{font-size:11px;color:var(--mut);font-weight:600;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ptools .seg button{white-space:nowrap;min-height:40px;padding:6px 12px}
+.chip .tx{min-width:0}
+.chip[disabled]{opacity:.4;cursor:not-allowed}
+.zone{border-radius:14px;padding:8px 10px 10px;margin-top:8px}
+.zone.out{background:#fff5f5;border:2px solid #fecaca}
+.zone.in{background:#f0fdf4;border:2px solid #bbf7d0}
+.zh{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.zh .ar{width:30px;height:30px;border-radius:8px;color:#fff;display:grid;place-items:center;font-size:19px;font-weight:900;flex-shrink:0}
+.zh .zt{font-size:17px;font-weight:900;letter-spacing:.04em}
+.zh .zs{font-size:12.5px;font-weight:600;color:var(--mut)}
+.zone.out .ar{background:var(--bad)} .zone.out .zt{color:#b91c1c}
+.zone.in .ar{background:var(--ok)} .zone.in .zt{color:#15803d}
+.zone.out .chip{border-color:#fecaca} .zone.in .chip{border-color:#bbf7d0}
+.zone .chip.out{background:var(--bad);border-color:var(--bad)}
+.zone .chip.in{background:var(--ok);border-color:var(--ok)}
+.chip.out .cn,.chip.in .cn,.chip.out .cs,.chip.in .cs,.chip.out .cs span,.chip.in .cs span{color:#fff !important}
+.chip.out .num,.chip.in .num{box-shadow:0 0 0 2px #fff}
+.chip .badge{position:absolute;top:-9px;right:8px;font-size:11px;font-weight:900;border-radius:6px;padding:1px 7px;background:#fff;border:2px solid}
+.chip.out .badge{color:var(--bad);border-color:var(--bad)} .chip.in .badge{color:var(--ok);border-color:var(--ok)}
+.swap{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding:8px 10px;border-radius:12px;background:#f8fafc;border:1px solid var(--line);font-size:13.5px;font-weight:700;min-height:44px}
+.swap .lb{font-size:11px;font-weight:800;letter-spacing:.07em;color:var(--mut);text-transform:uppercase;margin-right:4px}
+.swap .pair{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;margin-right:10px}
+.swap .pp{border-radius:8px;padding:3px 8px}
+.swap .pp.out{background:var(--badSoft);color:#991b1b} .swap .pp.in{background:var(--okSoft);color:#14532d}
+.swap .pp.empty{border:2px dashed #cbd5e1;color:#94a3b8;font-weight:600}
+.swap .to{font-size:18px;color:var(--mut);margin:0 2px}
+.swap .none{color:var(--mut);font-weight:600}
+.sfoot{display:flex;justify-content:flex-end;gap:10px;padding:12px 18px;background:#fff;border-top:1px solid var(--line);align-items:center;flex-shrink:0}
+.sfoot .fmsg{margin-right:auto;font-size:14px;color:#334155}
+.reasons{display:flex;gap:8px;flex-wrap:wrap}
+.reasons button{border:2px solid #e2e8f0;background:#fff;border-radius:999px;padding:9px 14px;font-weight:700;font-size:14px;min-height:42px}
+.reasons button.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.reasons button[disabled]{opacity:.45;cursor:not-allowed}
+.credit{margin-top:12px;border-radius:12px;background:#eff6ff;border:1px solid #bfdbfe;padding:10px 12px;font-size:14px;line-height:1.45;color:#1e3a8a}
+.loglist{display:flex;flex-direction:column}
+.logrow{display:flex;align-items:center;gap:10px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.logrow .when{width:90px;color:var(--mut);font-size:13px;flex-shrink:0}
+.logrow .what{flex:1}
+.logrow .del{border:1.5px solid #fecaca;color:var(--bad);background:#fff;border-radius:8px;padding:6px 10px;font-size:13px;font-weight:700}
+.modal .sbody p{margin:0 0 10px;font-size:15px;line-height:1.45}
+
+/* ---------- end of game ---------- */
+table.qt{width:100%;border-collapse:collapse;font-size:16px}
+table.qt th{font-size:12px;color:var(--mut);font-weight:700;text-align:center;padding:4px}
+table.qt td{text-align:center;padding:7px 4px;border-top:1px solid var(--line);font-weight:600}
+table.qt td:first-child,table.qt th:first-child{text-align:left}
+table.qt td.fin{font-size:22px;font-weight:800}
+table.pl{width:100%;border-collapse:collapse;font-size:14px}
+table.pl th{font-size:11px;color:var(--mut);font-weight:700;text-align:left;padding:3px 5px;text-transform:uppercase;letter-spacing:.04em}
+table.pl td{padding:4px 5px;border-top:1px solid #f1f5f9;height:32px}
+table.pl .segs i{cursor:pointer}
+.yn{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 0;border-top:1px solid #f1f5f9;font-size:14.5px}
+.yn .seg button{padding:6px 14px;min-height:36px;font-size:14px}
+.endtabs{display:flex;gap:6px}
+.endtabs button{border:1.5px solid #cbd5e1;background:#fff;border-radius:999px;padding:6px 12px;font-weight:700;font-size:13px}
+.endtabs button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.toast{position:fixed;left:50%;bottom:calc(var(--sb) + 110px);transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:12px;padding:10px 16px;font-size:15px;font-weight:600;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.3);max-width:80%;text-align:center}
+
+/* ---------- printout ---------- */
+.ptools{height:58px;flex-shrink:0;display:flex;align-items:center;gap:10px;padding:0 16px;background:#fff;border-bottom:1px solid var(--line)}
+.pwrap{flex:1;min-height:0;overflow:auto;background:#475569;padding:16px;display:flex;justify-content:center;align-items:flex-start}
+.pscale{transform-origin:top left}
+#paper{width:1700px;height:1100px;background:#fff;position:relative;font-family:Arial,Helvetica,sans-serif;color:#111;box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#paper .b{position:absolute;border:1.3px solid #111}
+#paper .t{position:absolute;font-size:12px;line-height:1.1}
+#paper .f{position:absolute;color:var(--fill);font-weight:600;white-space:nowrap}
+#paper .x{position:absolute;pointer-events:none}
+#paper .ring{border:2px solid var(--fill);border-radius:50%;padding:0 4px;margin:0 -6px}
+@media print{
+  body{background:#fff}
+  #app{position:static;padding:0}
+  .ptools,.hdr,.toast,.rotate{display:none !important}
+  .pwrap{overflow:visible;background:#fff;padding:0;display:block}
+  #paper{box-shadow:none}
+}
+
+/* Foul sheet: shooting foul?, how many shots, who shoots, each shot made or missed */
+.ftrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ftbig{min-height:64px;border-radius:14px;border:2px solid #e2e8f0;background:#fff;font-weight:800;font-size:18px}
+.ftbig.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.ftbig.yes:not(.on){border-color:#cbd5e1}
+.fth{margin:16px 0 8px;font-size:15px;font-weight:800}
+.fth span{font-weight:600;color:var(--mut);margin-left:6px}
+.ftchips .chip{min-width:0}
+.ftchips .chip.in{background:var(--tc);border-color:var(--tc)}
+.linkish{background:none;border:0;color:#1d4ed8;font-weight:700;font-size:14px;padding:8px 0;min-height:40px}
+.shots{display:grid;gap:8px}
+.shot{display:grid;grid-template-columns:80px 1fr 1fr;gap:10px;align-items:center}
+.shot .sl{font-weight:800}
+.shot button{min-height:54px;border-radius:12px;border:2px solid #e2e8f0;background:#fff;font-weight:800;font-size:17px}
+.shot .mk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.shot .ms.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.lrow .pts .ftm{display:block;font-size:10px;font-weight:700;color:var(--mut);line-height:1;margin-bottom:1px}
+
+/* Action-first entry: who scored / who fouled pickers, the player menu, the free-throw panel */
+.selchip .lastln{font-size:13px;color:#334155;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.act.ft{background:#0e7490}
+.pcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.pch{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;margin:2px 0 8px}
+.pch .sw{width:12px;height:12px;border-radius:3px;background:var(--tc)}
+.pchips{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pchips .chip{border-color:color-mix(in srgb,var(--tc) 30%,#e2e8f0)}
+.pmenu{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pmenu .act{width:100%;height:84px;font-size:26px}
+.ftbig.made{border-color:#bbf7d0;color:var(--ok)} .ftbig.missed{border-color:#fecaca;color:var(--bad)}
+.ftpanel{flex-shrink:0;background:#fff;border-top:4px solid var(--tc);box-shadow:0 -6px 18px rgba(15,23,42,.08);padding:8px 14px 10px;display:grid;gap:6px}
+.ftph{display:flex;align-items:center;gap:10px;font-size:14px}
+.ftph b{font-size:16px}
+.ftph .fst{margin-left:auto;font-weight:700;color:var(--warn)} .ftph .fst.ok{color:var(--ok)}
+.ftph .primary{min-height:40px;padding:0 18px}
+.ftr{display:flex;align-items:center;gap:10px}
+.ftr .fl{width:96px;flex-shrink:0;font-weight:800;font-size:14px;line-height:1.15}
+.ftr .fl small{display:block;font-weight:600;color:var(--mut);font-size:11px}
+.fshs{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.fsh{display:inline-flex;align-items:center;gap:6px;border:2px solid #e2e8f0;background:#fff;border-radius:10px;padding:4px 10px 4px 4px;min-height:44px;font-weight:700;font-size:14px}
+.fsh .num{width:30px;height:30px;font-size:14px;background:var(--tc)}
+.fsh.on{background:var(--tc);border-color:var(--tc);color:#fff}
+.fsh.on .num{box-shadow:0 0 0 2px #fff}
+.seg3{display:inline-flex;border:2px solid #e2e8f0;border-radius:10px;overflow:hidden;flex-shrink:0}
+.seg3 button{border:0;background:#fff;min-width:46px;min-height:44px;font-weight:800;font-size:17px}
+.seg3 button+button{border-left:2px solid #e2e8f0}
+.seg3 button.on{background:var(--ink);color:#fff}
+.fshots{display:flex;gap:14px;flex-wrap:wrap;margin-left:8px}
+.fshot{display:inline-flex;align-items:center;gap:6px}
+.fshot b{font-size:15px;width:16px;text-align:right}
+.fshot button{min-height:44px;padding:0 14px;border-radius:10px;border:2px solid #e2e8f0;background:#fff;font-weight:800;font-size:15px}
+.fshot .mk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.fshot .ms.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.logrow .ftb{color:#0e7490;border-color:#a5f3fc}
+.shd h2 .num{width:36px;height:32px;font-size:16px}
+
+.rotate{display:none !important}</style>
+</head>
+<body>
+<div id="app"></div>
+<script>window.SS_DEMO = true;
+(() => {
+'use strict';
+// ---- js/rules.js
+// Grade presets from the Cleveland CYO 2026–27 grade-school basketball rulebook
+// (pp. 6–11). Each game keeps a copy of its preset, so a later change here never
+// rewrites a finished game.
+//
+// Slots: regulation segments are slots 1–8 (two per quarter). Overtime periods are
+// slots 9, 10, … with one segment each.
+
+const PRESETS = {
+  5: {
+    grade: 5, label: '5th grade', quarterMin: 7, segment: '3:30', otMin: 2, maxOT: 1,
+    threePoint: false, diff: 15,
+    // ≤10 players: 3 segments by the end of Q3; 11+: 2 by the middle of Q4.
+    // Both: at least one segment in each half. 7+: sit at least one segment in each half.
+    participation: [
+      { maxPlayers: 10, min: 3, by: 6, eachHalf: true },
+      { maxPlayers: 99, min: 2, by: 7, eachHalf: true },
+    ],
+    sitOut: { minPlayers: 7, windows: [[1, 4], [5, 8]] },
+    text: {
+      quarters: '4 × 7:00, each split into 2 segments of 3:30. One 2:00 overtime; still tied after it, the game is a tie.',
+      participation: '10 or fewer playing → 3 segments each by the end of Q3; 11 or more → 2 by the middle of Q4. Everyone plays at least 1 segment in each half. With 7 or more, everyone sits at least 1 segment in each half.',
+      other: 'No 3-point shot. 12-foot free-throw line.',
+    },
+  },
+  6: {
+    grade: 6, label: '6th grade', quarterMin: 7, segment: '3:30', otMin: 2, maxOT: Infinity,
+    threePoint: true, diff: 20,
+    participation: [
+      { maxPlayers: 10, min: 2, by: 6 },
+      { maxPlayers: 99, min: 1, by: 6 },
+    ],
+    sitOut: { minPlayers: 7, windows: [[1, 8]] },
+    text: {
+      quarters: '4 × 7:00, each split into 2 segments of 3:30. Overtime 2:00, repeated until there is a winner.',
+      participation: '10 or fewer playing → 2 segments each by the end of Q3; 11 or more → 1. With 7 or more, everyone sits at least 1 segment.',
+      other: '3-point shot in effect. 15-foot free-throw line.',
+    },
+  },
+  7: {
+    grade: 7, label: '7th grade', quarterMin: 8, segment: '4:00', otMin: 2, maxOT: Infinity,
+    threePoint: true, diff: 20,
+    participation: [
+      { maxPlayers: 10, min: 2, by: 6 },
+      { maxPlayers: 99, min: 1, by: 6 },
+    ],
+    sitOut: null,
+    text: {
+      quarters: '4 × 8:00, each split into 2 segments of 4:00. Overtime 2:00, repeated until there is a winner.',
+      participation: '10 or fewer playing → 2 segments each by the end of Q3; 11 or more → 1.',
+      other: '3-point shot in effect. 15-foot free-throw line.',
+    },
+  },
+};
+PRESETS[8] = { ...PRESETS[7], grade: 8, label: '8th grade' };
+
+// Shared by grades 5–8 (rulebook Section 4).
+const COMMON = {
+  timeouts: { F: 3, '30': 2, perOT: 1 },
+  foulOut: 5,
+  bonusAt: 5,
+  substitution: 'In the 1st half, players change only at segment changes, or mid-segment for injury, a technical or intentional foul, disqualification, or a 3rd foul. In the 2nd half a team gets free substitution once all its players have their minimum.',
+  timeoutText: '3 full (60 s) + 2 × 30 s, unused ones carry over; +1 full timeout in each overtime.',
+};
+
+function presetFor(grade, bonusPer = 'quarter') {
+  const p = PRESETS[grade] || PRESETS[6];
+  return JSON.parse(JSON.stringify({ ...p, maxOT: p.maxOT === Infinity ? 99 : p.maxOT, ...COMMON, bonusPer }));
+}
+
+// ---- slot helpers -------------------------------------------------------------
+const periodOf = s => (s <= 8 ? Math.ceil(s / 2) : 4 + (s - 8)); // 1–4, then 5 = OT1 …
+const halfOf = s => (s <= 4 ? 1 : 2);
+const isOT = s => s > 8;
+const segOf = s => (s <= 8 ? ((s - 1) % 2) + 1 : 1);
+function slotLabel(s) {
+  if (s > 8) return s === 9 ? 'Overtime' : `Overtime ${s - 8}`;
+  return `Q${periodOf(s)} · Seg ${segOf(s)}`;
+}
+function periodLabel(p) { return p <= 4 ? `Q${p}` : p === 5 ? 'OT' : `OT${p - 4}`; }
+
+// Which requirement applies for a given number of players at the game.
+function requirementFor(rules, nPlaying) {
+  return rules.participation.find(r => nPlaying <= r.maxPlayers) || rules.participation[rules.participation.length - 1];
+}
+
+function bySlotText(by) {
+  return by === 6 ? 'the end of Q3' : by === 7 ? 'the middle of Q4' : by === 8 ? 'the end of Q4' : `segment ${by}`;
+}
+
+// NFHS permitted uniform numbers (rulebook 1-D-1-d-ii).
+const LEGAL_NUMBERS = ['0', '00', '1', '2', '3', '4', '5', '10', '11', '12', '13', '14', '15', '20', '21', '22', '23', '24', '25',
+  '30', '31', '32', '33', '34', '35', '40', '41', '42', '43', '44', '45', '50', '51', '52', '53', '54', '55'];
+
+const jerseySort = (a, b) => (parseInt(a.n, 10) - parseInt(b.n, 10)) || (a.n.length - b.n.length) || a.n.localeCompare(b.n);
+
+// ---- js/engine.js
+// The game engine. A game is a setup (teams, rosters, rules) plus an append-only list
+// of events; everything the screens and the printout show is derived from those events
+// by derive(), so Undo and corrections are just "remove an event and derive again".
+//
+// Pure functions only: no DOM, no storage. Tested by tests/engine.test.mjs.
+
+
+const SIDES = ['home', 'vis'];
+const other = side => (side === 'home' ? 'vis' : 'home');
+const uid = () => Math.random().toString(36).slice(2, 9) + Date.now().toString(36).slice(-5);
+
+const playingRoster = team => team.roster.filter(p => p.st === 'p');
+const pById = (team, id) => team.roster.find(p => p.id === id);
+
+const REASONS = {
+  foul3: '3rd foul (1st half)',
+  injury: 'Injury',
+  dq: 'Disqualified',
+  tech: 'Technical / intentional foul',
+  other: 'Other — officials decide',
+  free: 'Free substitution (2nd half)',
+};
+
+const mark = (obj, pid, slot) => { (obj[pid] || (obj[pid] = new Set())).add(slot); };
+
+const ftText = (S, side, pid) => { const f = S.ft[side][pid]; return f ? `${f.made}/${f.att}` : ''; };
+
+// A shooting foul whose shooter or shots are not all entered yet.
+const ftPending = ev => !!(ev && ev.type === 'foul' && ev.shots && (!ev.shots.pid || (ev.shots.res || []).slice(0, ev.shots.n).filter(x => x === true || x === false).length < ev.shots.n));
+
+function derive(game) {
+  const S = {
+    started: false, slot: 0,
+    court: { home: [], vis: [] },
+    lineups: {},                       // slot -> { home, vis } as the segment began
+    credited: { home: {}, vis: {} },   // pid -> Set(slot): marked on the sheet
+    played: { home: {}, vis: {} },     // pid -> Set(slot): on the court at any time
+    pts: { home: {}, vis: {} },        // pid -> { period: [1|2|3, …] }
+    score: { home: 0, vis: 0 },
+    qScore: { home: {}, vis: {} },     // period -> points
+    fouls: { home: {}, vis: {} },      // pid -> count
+    ft: { home: {}, vis: {} },         // pid -> { made, att, miss: { period: count } }
+    foulList: { home: [], vis: [] },   // { pid, period, slot }
+    tos: { home: [], vis: [] },        // { kind, period, clock }
+    arrow: null, poss: [],
+    dq: { home: {}, vis: {} },
+    late: { home: {}, vis: {} },       // pid -> half they arrived in
+    flags: [],                         // mid-segment subs whose credit the officials confirm
+    scoring: [],                       // { side, v, total } in order, for the running score
+    annotated: [],                     // { ev, slot, period }
+  };
+  const overrides = [];
+  const addPts = (side, pid, v) => {
+    const per = periodOf(S.slot);
+    const byP = S.pts[side][pid] || (S.pts[side][pid] = {});
+    (byP[per] || (byP[per] = [])).push(v);
+    S.score[side] += v;
+    S.qScore[side][per] = (S.qScore[side][per] || 0) + v;
+    S.scoring.push({ side, v, total: S.score[side], pid });
+  };
+  const addFt = (side, pid, made) => {
+    const f = S.ft[side][pid] || (S.ft[side][pid] = { made: 0, att: 0, miss: {} });
+    f.att += 1;
+    if (made) { f.made += 1; addPts(side, pid, 1); }
+    else { const per = periodOf(S.slot); f.miss[per] = (f.miss[per] || 0) + 1; }
+  };
+  for (const ev of game.events) {
+    switch (ev.type) {
+      case 'start':
+      case 'seg': {
+        S.slot += 1; S.started = true;
+        S.court = { home: [...ev.lineups.home], vis: [...ev.lineups.vis] };
+        S.lineups[S.slot] = { home: [...ev.lineups.home], vis: [...ev.lineups.vis] };
+        for (const side of SIDES) for (const pid of ev.lineups[side]) { mark(S.credited[side], pid, S.slot); mark(S.played[side], pid, S.slot); }
+        break;
+      }
+      case 'sub': {
+        const c = S.court[ev.side];
+        S.court[ev.side] = c.filter(pid => !ev.out.includes(pid)).concat(ev.in);
+        for (const pid of ev.in) {
+          mark(S.played[ev.side], pid, S.slot);
+          // A first-half 3rd-foul replacement is not marked on the sheet (the player who
+          // left keeps the segment). With free substitution everyone who plays is marked.
+          if (ev.reason === 'free') mark(S.credited[ev.side], pid, S.slot);
+        }
+        if (ev.reason === 'dq') for (const pid of ev.out) S.dq[ev.side][pid] = true;
+        if (!['foul3', 'free'].includes(ev.reason)) S.flags.push({ id: ev.id, side: ev.side, out: ev.out, in: ev.in, slot: S.slot, reason: ev.reason });
+        break;
+      }
+      case 'pts': {
+        // +1 is a made free throw entered on its own: it counts as 1 of 1.
+        if (ev.v === 1) addFt(ev.side, ev.pid, true); else addPts(ev.side, ev.pid, ev.v);
+        break;
+      }
+      case 'foul': {
+        S.fouls[ev.side][ev.pid] = (S.fouls[ev.side][ev.pid] || 0) + 1;
+        S.foulList[ev.side].push({ pid: ev.pid, period: periodOf(S.slot), slot: S.slot });
+        // A shooting foul (or one in the bonus) carries its free throws: the other team's
+        // shooter and, for each shot, whether it went in.
+        // Shots not marked yet (null) count for nothing until they are.
+        if (ev.shots && ev.shots.pid) for (const made of (ev.shots.res || []).slice(0, ev.shots.n || 3)) if (made === true || made === false) addFt(other(ev.side), ev.shots.pid, made);
+        break;
+      }
+      case 'ft': addFt(ev.side, ev.pid, !!ev.made); break;
+      case 'to': S.tos[ev.side].push({ kind: ev.kind, period: periodOf(S.slot), clock: ev.clock || '', id: ev.id }); break;
+      case 'arrow': S.arrow = ev.side; break;
+      case 'poss': S.poss.push(ev.side); S.arrow = other(ev.side); break;
+      case 'arrive': S.late[ev.side][ev.pid] = halfOf(Math.max(S.slot, 1)); break;
+      case 'credit': overrides.push(ev); break;
+      default: break;
+    }
+    S.annotated.push({ ev, slot: S.slot, period: periodOf(Math.max(S.slot, 1)) });
+  }
+  for (const ev of overrides) {
+    const set = S.credited[ev.side][ev.pid] || (S.credited[ev.side][ev.pid] = new Set());
+    if (ev.on) set.add(ev.slot); else set.delete(ev.slot);
+  }
+  return S;
+}
+
+// ---- counts --------------------------------------------------------------------------
+function teamFouls(game, S, side) {
+  const list = S.foulList[side];
+  const per = periodOf(Math.max(S.slot, 1)), half = per <= 2 ? 1 : 2;
+  const thisPeriod = list.filter(f => f.period === per).length;
+  const thisHalf = list.filter(f => (f.period <= 2 ? 1 : 2) === half).length;
+  const count = game.rules.bonusPer === 'half' ? thisHalf : thisPeriod;
+  return { thisPeriod, thisHalf, count, bonus: count >= game.rules.bonusAt, nextBonus: count === game.rules.bonusAt - 1,
+    half1: list.filter(f => f.period <= 2).length, half2: list.filter(f => f.period > 2).length };
+}
+
+function timeoutsLeft(game, S, side) {
+  const used = S.tos[side];
+  const ots = Math.max(0, S.slot - 8);
+  return {
+    F: game.rules.timeouts.F + ots * game.rules.timeouts.perOT - used.filter(t => t.kind === 'F').length,
+    '30': game.rules.timeouts['30'] - used.filter(t => t.kind === '30').length,
+  };
+}
+
+const fouledOut = (game, S, side, pid) => (S.fouls[side][pid] || 0) >= game.rules.foulOut || !!S.dq[side][pid];
+
+function eligibleBench(game, S, side) {
+  const team = game.teams[side];
+  return playingRoster(team).filter(p => !S.court[side].includes(p.id) && !fouledOut(game, S, side, p.id)).sort(jerseySort);
+}
+
+function lineupSize(game, S, side) {
+  const avail = playingRoster(game.teams[side]).filter(p => !fouledOut(game, S, side, p.id)).length;
+  return Math.min(5, avail);
+}
+
+const creditsIn = (set, from, to) => { let n = 0; if (set) for (const s of set) if (s >= from && s <= to) n++; return n; };
+
+// ---- participation ---------------------------------------------------------------------
+// Credits count through slot `through` (normally the current slot: its lineup is already
+// marked). `next` is the first slot still to be decided.
+function participation(game, S, side, through = S.slot) {
+  const R = game.rules, team = game.teams[side];
+  const players = playingRoster(team);
+  const n = players.length;
+  const req = requirementFor(R, n);
+  const next = through + 1;
+  const sitRule = R.sitOut && n >= R.sitOut.minPlayers ? R.sitOut : null;
+  const out = { n, req, sitRule, players: {}, mustPlay: [], mustSit: [], failed: [], short: [], remaining: 0, slotsLeft: Math.max(0, req.by - next + 1) };
+  for (const p of players) {
+    const set = S.credited[side][p.id];
+    const lateHalf = S.late[side][p.id] || 0;
+    const windows = [];
+    windows.push({ count: lateHalf === 2 ? Math.ceil(req.min / 2) : req.min, from: 1, to: req.by, main: true });
+    if (req.eachHalf) {
+      if (lateHalf !== 2) windows.push({ count: 1, from: 1, to: 4 });
+      windows.push({ count: 1, from: 5, to: 8 });
+    }
+    let needs = 0, must = false, failed = false, metAll = true, mainNeed = 0;
+    for (const w of windows) {
+      const have = creditsIn(set, w.from, Math.min(w.to, through));
+      const remaining = Math.max(0, w.count - have);
+      const left = next > w.to ? 0 : w.to - Math.max(next, w.from) + 1;
+      if (remaining > 0) metAll = false;
+      if (remaining > left) failed = true;
+      else if (remaining > 0 && remaining >= left && next >= w.from) must = true;
+      needs = Math.max(needs, remaining);
+      if (w.main) mainNeed = remaining;
+    }
+    let notSat = false, mustSit = false, sitFailed = false;
+    if (sitRule) {
+      const playedSet = S.played[side][p.id];
+      for (const [a, b] of sitRule.windows) {
+        let sat = false;
+        for (let s = a; s <= Math.min(b, through); s++) if (!(playedSet && playedSet.has(s))) { sat = true; break; }
+        if (!sat) {
+          notSat = true;
+          const left = next > b ? 0 : b - Math.max(next, a) + 1;
+          if (left <= 0) sitFailed = true; else if (left === 1) mustSit = true;
+        }
+      }
+    }
+    const credits = creditsIn(set, 1, 8);
+    out.players[p.id] = { credits, needs, mainNeed, must, failed, metAll, notSat, mustSit, sitFailed, lateHalf };
+    out.remaining += mainNeed;
+    if (must) out.mustPlay.push(p.id);
+    if (mustSit) out.mustSit.push(p.id);
+    if (failed || sitFailed) out.failed.push(p.id);
+    if (needs > 0) out.short.push(p.id);
+  }
+  const size = lineupSize(game, S, side);
+  out.infeasible = out.failed.length > 0 || out.mustPlay.length > size || out.remaining > size * out.slotsLeft;
+  out.allMet = players.every(p => out.players[p.id].metAll);
+  return out;
+}
+
+// Free substitution: 2nd half, once every player on the team has the minimum.
+function freeSub(game, S, side) {
+  return S.slot >= 5 && participation(game, S, side).allMet;
+}
+
+// ---- next step after the current slot -----------------------------------------------------
+function nextStep(game, S) {
+  if (!S.started) return { kind: 'start' };
+  if (S.slot < 8) return { kind: 'seg', slot: S.slot + 1 };
+  const tied = S.score.home === S.score.vis;
+  const otPlayed = S.slot - 8;
+  if (tied && otPlayed < game.rules.maxOT) return { kind: 'seg', slot: S.slot + 1, overtime: true };
+  return { kind: 'end', tie: tied };
+}
+
+// ---- validation ---------------------------------------------------------------------------
+function validateRoster(team) {
+  const errors = [], warnings = [];
+  const seen = {};
+  for (const p of team.roster.filter(r => r.st !== 'a')) {
+    const n = String(p.n).trim();
+    if (!n) { errors.push({ id: p.id, msg: 'needs a number' }); continue; }
+    if (seen[n]) errors.push({ id: p.id, msg: `#${n} is ${seen[n].nm || 'taken'}’s`, dupOf: seen[n].id });
+    else seen[n] = p;
+  }
+  const nums = new Set(team.roster.filter(r => r.st !== 'a').map(p => String(p.n).trim()));
+  if (nums.has('0') && nums.has('00')) warnings.push('A team may not have both 0 and 00.');
+  return { errors, warnings };
+}
+
+function startCheck(game) {
+  const problems = {};
+  for (const side of SIDES) {
+    const team = game.teams[side], list = [];
+    const playing = playingRoster(team);
+    const starters = playing.filter(p => p.starter);
+    const want = Math.min(5, playing.length);
+    const { errors, warnings } = validateRoster(team);
+    if (errors.length) list.push({ level: 'error', msg: 'Two players share a number.' });
+    if (playing.length < 4) list.push({ level: 'error', msg: 'At least 4 players must start the game.' });
+    else if (starters.length !== want) list.push({ level: 'error', msg: `Pick ${want} starters (${starters.length} picked).` });
+    const regulars = playing.filter(p => !p.guest).length, guests = playing.filter(p => p.guest);
+    if (guests.length) {
+      const allowed = Math.max(0, 7 - regulars);
+      if (guests.length > allowed) list.push({ level: 'warn', msg: `Guests may only bring the team up to 7 players (${regulars} regulars → ${allowed} guest${allowed === 1 ? '' : 's'}).` });
+      const mayStart = Math.max(0, 5 - regulars), guestStarters = guests.filter(p => p.starter).length;
+      if (guestStarters > mayStart) list.push({ level: 'warn', msg: 'A guest who is the 6th or 7th player cannot start the first segment.' });
+    }
+    for (const w of warnings) list.push({ level: 'warn', msg: w });
+    problems[side] = list;
+  }
+  return problems;
+}
+
+// Checks a substitution before it is recorded. Returns '' when it is fine.
+function subProblem(game, S, side, outs, ins) {
+  const bench = eligibleBench(game, S, side).map(p => p.id);
+  if (outs.some(pid => !S.court[side].includes(pid))) return 'Someone picked to go out is not on the court.';
+  if (ins.some(pid => !bench.includes(pid))) return 'Someone picked to come in cannot play.';
+  if (outs.length === ins.length) return '';
+  // Allowed to go short-handed only when nobody is left to come in.
+  if (outs.length > ins.length && ins.length === bench.length) return '';
+  return outs.length > ins.length ? `Pick ${outs.length - ins.length} more to come in.` : `Pick ${ins.length - outs.length} more to go out.`;
+}
+
+// ---- text summary ---------------------------------------------------------------------------
+function summaryText(game, S) {
+  const { home, vis } = game.teams;
+  const pers = Object.keys({ ...S.qScore.home, ...S.qScore.vis }).map(Number).sort((a, b) => a - b);
+  const maxReg = 4;
+  const cols = [1, 2, 3, 4]; if (pers.some(p => p > maxReg)) cols.push(5);
+  const qs = side => cols.map(c => (c < 5 ? S.qScore[side][c] || 0 : pers.filter(p => p >= 5).reduce((a, p) => a + (S.qScore[side][p] || 0), 0)));
+  const lines = [];
+  lines.push(`${vis.name} ${S.score.vis}, ${home.name} ${S.score.home}`);
+  lines.push(`${game.info.date}${game.info.gameNo ? ' · Game ' + game.info.gameNo : ''}${game.info.location ? ' · ' + game.info.location : ''} · ${game.rules.label}`);
+  lines.push('');
+  lines.push(`By quarter (${cols.map(c => (c < 5 ? 'Q' + c : 'OT')).join(' / ')}):`);
+  lines.push(`  ${vis.name}: ${qs('vis').join(' / ')}`);
+  lines.push(`  ${home.name}: ${qs('home').join(' / ')}`);
+  for (const side of ['vis', 'home']) {
+    const team = game.teams[side];
+    lines.push('');
+    lines.push(`${team.name} — # name: pts (free throws made/tried), fouls, segments`);
+    for (const p of playingRoster(team).slice().sort(jerseySort)) {
+      const pts = Object.values(S.pts[side][p.id] || {}).flat().reduce((a, b) => a + b, 0);
+      const segs = creditsIn(S.credited[side][p.id], 1, 8);
+      const ft = S.ft[side][p.id];
+      lines.push(`  #${p.n} ${p.nm}${p.guest ? ' (guest)' : ''}: ${pts} pts${ft ? ` (FT ${ft.made}/${ft.att})` : ''}, ${S.fouls[side][p.id] || 0} fouls, ${segs} seg`);
+    }
+  }
+  return lines.join('\n');
+}
+
+// ---- js/ui.js
+// Small DOM helpers shared by the screens.
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+// One click handler per screen: any element with data-act="name" calls handlers.name(el, event).
+function bind(root, handlers) {
+  root.onclick = e => {
+    const el = e.target.closest('[data-act]');
+    if (!el || !root.contains(el) || el.disabled) return;
+    const fn = handlers[el.dataset.act];
+    if (fn) { e.preventDefault(); fn(el, e); }
+  };
+  root.oninput = e => { const fn = handlers.input; if (fn) fn(e.target, e); };
+  root.onchange = e => { const fn = handlers.change; if (fn) fn(e.target, e); };
+}
+
+let toastTimer;
+function toast(msg, ms = 2200) {
+  let el = $('.toast');
+  if (!el) { el = document.createElement('div'); el.className = 'toast'; document.body.appendChild(el); }
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.style.display = 'none'; }, ms);
+}
+
+// A simple modal: returns a promise of the clicked button's value plus any form values.
+function modal({ title, body = '', buttons = [{ label: 'OK', value: true, primary: true }], narrow = true }) {
+  return new Promise(resolve => {
+    const ov = document.createElement('div');
+    ov.className = 'overlay modal';
+    ov.innerHTML = `<div class="sheet ${narrow ? 'narrow' : ''}">
+      <div class="shd"><h2>${esc(title)}</h2></div>
+      <div class="sbody">${body}</div>
+      <div class="sfoot">${buttons.map((b, i) => `<button data-i="${i}" class="${b.primary ? 'primary' : b.danger ? 'danger' : 'ghost'}">${esc(b.label)}</button>`).join('')}</div></div>`;
+    document.body.appendChild(ov);
+    const first = ov.querySelector('input,textarea'); if (first) setTimeout(() => first.focus(), 50);
+    ov.onclick = e => {
+      const b = e.target.closest('[data-i]'); if (!b) return;
+      const values = {}; ov.querySelectorAll('[name]').forEach(f => { values[f.name] = f.value; });
+      ov.remove();
+      resolve({ value: buttons[+b.dataset.i].value, values });
+    };
+  });
+}
+
+async function confirmBox(title, text, okLabel = 'OK', danger = false) {
+  const r = await modal({ title, body: `<p>${esc(text)}</p>`, buttons: [{ label: 'Cancel', value: false }, { label: okLabel, value: true, primary: !danger, danger }] });
+  return r.value;
+}
+
+const fmtDate = iso => {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+};
+const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const nowHm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const fmtTime = hm => {
+  if (!hm) return '';
+  const [h, m] = hm.split(':').map(Number); if (isNaN(h)) return hm;
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+};
+
+const COLORS = ['#1d4ed8', '#dc2626', '#15803d', '#7c3aed', '#ea580c', '#ca8a04', '#1e3a8a', '#9f1239', '#0f766e', '#111827', '#0284c7', '#64748b'];
+
+// Share text (or a file) with the iPad share sheet; fall back to the clipboard / a download.
+async function shareText(title, text) {
+  if (navigator.share) { try { await navigator.share({ title, text }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; } }
+  try { await navigator.clipboard.writeText(text); toast('Summary copied — paste it into a text or email.'); return 'copied'; } catch { /* fall through */ }
+  return 'failed';
+}
+async function shareFile(name, text, type = 'application/json') {
+  const file = new File([text], name, { type });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: name }); return 'shared'; } catch (e) { if (e && e.name === 'AbortError') return 'cancelled'; }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file); a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  return 'downloaded';
+}
+
+// ---- js/store.js
+// Everything lives in this iPad's own storage (localStorage). Nothing is sent anywhere.
+// Every change is saved at once, so closing the app or a dead battery loses nothing.
+// A backup file (Settings → Back up) is the only way data leaves the iPad.
+
+// Demo mode (index.html?demo) keeps its own data under a separate prefix.
+const DEMO = typeof window !== 'undefined' && (!!window.SS_DEMO || new URLSearchParams(location.search).has('demo'));
+const P = DEMO ? 'ssdemo.' : 'ss.';
+const K = { teams: P + 'teams', games: P + 'games', settings: P + 'settings', game: id => P + 'game.' + id, lastBackup: P + 'lastBackup', seeded: P + 'seeded' };
+
+// Some embedded viewers block localStorage; then keep data in memory for the visit.
+const mem = new Map();
+const ls = (() => { try { const t = '__ss_test'; localStorage.setItem(t, '1'); localStorage.removeItem(t); return localStorage; } catch { return null; } })();
+const raw = {
+  get: k => (ls ? ls.getItem(k) : mem.has(k) ? mem.get(k) : null),
+  set: (k, v) => (ls ? ls.setItem(k, v) : mem.set(k, v)),
+  del: k => (ls ? ls.removeItem(k) : mem.delete(k)),
+  keys: () => (ls ? Object.keys(ls) : [...mem.keys()]),
+};
+const storageIsMemoryOnly = !ls;
+const read = (k, dflt) => { try { const v = raw.get(k); return v ? JSON.parse(v) : dflt; } catch { return dflt; } };
+const write = (k, v) => raw.set(k, JSON.stringify(v));
+
+const DEFAULT_SETTINGS = { scorer: '', timer: '', location: '', conference: '', bonusPer: 'quarter', paper: 'letter' };
+
+const store = {
+  settings() { return { ...DEFAULT_SETTINGS, ...read(K.settings, {}) }; },
+  saveSettings(s) { write(K.settings, s); },
+
+  teams() { return read(K.teams, []); },
+  saveTeams(list) { write(K.teams, list); },
+  team(id) { return this.teams().find(t => t.id === id); },
+  saveTeam(team) {
+    const list = this.teams(); const i = list.findIndex(t => t.id === team.id);
+    if (i >= 0) list[i] = team; else list.push(team);
+    this.saveTeams(list);
+  },
+  deleteTeam(id) { this.saveTeams(this.teams().filter(t => t.id !== id)); },
+
+  // The index holds a small summary per game so the list screen never loads every game.
+  gameIndex() { return read(K.games, []); },
+  game(id) { return read(K.game(id), null); },
+  saveGame(g) {
+    g.updated = Date.now();
+    write(K.game(g.id), g);
+    const idx = this.gameIndex().filter(x => x.id !== g.id);
+    idx.push({ id: g.id, status: g.status, date: g.info.date, gameNo: g.info.gameNo, grade: g.rules.grade,
+      home: g.teams.home.name, vis: g.teams.vis.name, score: g.summaryScore || null, updated: g.updated });
+    write(K.games, idx);
+  },
+  deleteGame(id) { raw.del(K.game(id)); write(K.games, this.gameIndex().filter(x => x.id !== id)); },
+
+  // Demo only: wipe the demo's own data (never the real games, which use another prefix).
+  isSeeded() { return !!read(K.seeded, false); },
+  markSeeded() { write(K.seeded, true); },
+  resetDemo() { if (!DEMO) return; for (const k of raw.keys()) if (k.startsWith(P)) raw.del(k); },
+
+  lastBackup() { return read(K.lastBackup, null); },
+  backupData() {
+    return { app: 'score-sheet', version: 1, exported: new Date().toISOString(), settings: this.settings(), teams: this.teams(),
+      games: this.gameIndex().map(x => this.game(x.id)).filter(Boolean) };
+  },
+  markBackedUp() { write(K.lastBackup, Date.now()); },
+  restore(data) {
+    if (!data || data.app !== 'score-sheet' || !Array.isArray(data.games)) throw new Error('This file is not a Score Sheet backup.');
+    for (const x of this.gameIndex()) raw.del(K.game(x.id));
+    write(K.games, []);
+    this.saveSettings({ ...DEFAULT_SETTINGS, ...(data.settings || {}) });
+    this.saveTeams(data.teams || []);
+    for (const g of data.games) this.saveGame(g);
+  },
+};
+
+// Ask the browser not to clear our storage under pressure (granted to Home Screen apps).
+async function askPersistent() {
+  try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch { /* ignore */ }
+  return false;
+}
+
+// ---- js/demo.js
+// Demo data: two made-up 6th-grade teams, a game in progress (Q2, segment 1), a finished
+// game in the season history, and a new game ready for check-in. Used by demo.html
+// (index.html?demo keeps it in its own storage, apart from real games).
+
+
+const HAWKS = {
+  id: 'demo-hawks', name: 'Blue Hawks', grade: 6, gender: 'B', color: '#1d4ed8', coach: 'T. Rivera', uniform: 'White',
+  players: [['3', 'Owen K.'], ['5', 'Leo P.'], ['4', 'Ben A.'], ['10', 'Marcus T.'], ['11', 'Eli R.'], ['12', 'Drew F.'], ['14', 'Ryan D.'],
+    ['21', 'Jacob S.'], ['23', 'Noah B.'], ['30', 'Caleb W.'], ['00', 'Sam H.']],
+};
+const FOXES = {
+  id: 'demo-foxes', name: 'Red Foxes', grade: 6, gender: 'B', color: '#dc2626', coach: 'M. Okafor', uniform: 'Red',
+  players: [['0', 'Aiden M.'], ['2', 'Mateo G.'], ['4', 'Luke H.'], ['13', 'Jack L.'], ['15', 'Wyatt O.'], ['22', 'Levi N.'], ['24', 'Ethan J.'],
+    ['32', 'Isaac B.'], ['33', 'Dylan E.'], ['35', 'Henry C.'], ['44', 'Gavin R.'], ['45', 'Mason V.']],
+};
+const GREEN = {
+  id: 'demo-wave', name: 'Green Wave', grade: 6, gender: 'B', color: '#15803d', coach: 'K. Brennan', uniform: 'Green',
+  players: [['1', 'Tyler M.'], ['2', 'Sean O.'], ['4', 'Cole D.'], ['10', 'Brady K.'], ['12', 'Nolan P.'], ['20', 'Finn A.'], ['22', 'Max R.'], ['31', 'Luca S.'], ['33', 'Evan T.']],
+};
+
+const pid = (team, n) => `${team.id}-${n}`;
+const toTeam = t => ({ id: t.id, name: t.name, grade: t.grade, gender: t.gender, color: t.color, coach: t.coach, uniform: t.uniform,
+  players: t.players.map(([n, nm]) => ({ id: pid(t, n), n, nm })) });
+const toSide = (t, extra = {}) => ({
+  teamId: t.id, name: t.name, color: t.color, coach: t.coach, uniform: t.uniform,
+  roster: t.players.map(([n, nm]) => ({ id: pid(t, n), n, nm, guest: false, st: 'p', why: '', starter: false, ...(extra[n] || {}) })),
+});
+
+// Lineups per slot and points/fouls per quarter for the whole game (synthetic).
+const PLAN = {
+  home: {
+    segs: [null, ['3', '5', '10', '14', '23'], ['4', '11', '21', '30', '00'], ['3', '5', '10', '14', '23'], ['4', '11', '21', '30', '00'],
+      ['3', '10', '14', '23', '4'], ['5', '11', '21', '30', '00'], ['3', '10', '14', '23', '21'], ['5', '4', '11', '30', '00']],
+    // [slot, number, points]
+    pts: [[1, '3', 2], [1, '10', 2], [1, '14', 2], [2, '11', 1], [1, '10', 2], [1, '23', 1], [3, '5', 3], [3, '3', 2], [4, '4', 2], [4, '21', 2], [3, '23', 2],
+      [5, '3', 2], [5, '3', 1], [5, '10', 2], [6, '11', 2], [5, '14', 3], [7, '5', 2], [7, '10', 1], [7, '10', 1], [7, '14', 2], [7, '23', 2], [8, '00', 2]],
+    fouls: [[1, '3'], [1, '14'], [1, '5'], [3, '5'], [3, '14'], [4, '30'], [5, '10'], [5, '14'], [6, '5'], [6, '21'], [7, '23'], [7, '10'], [8, '4'], [8, '11']],
+    tos: [[3, 'F', '2:10'], [7, 'F', '1:40']],
+  },
+  vis: {
+    segs: [null, ['0', '2', '4', '13', '22'], ['15', '24', '32', '33', '35'], ['44', '0', '2', '4', '13'], ['22', '15', '24', '32', '33'],
+      ['35', '44', '0', '2', '4'], ['13', '22', '15', '24', '32'], ['33', '35', '44', '0', '2'], ['4', '13', '22', '15', '24']],
+    pts: [[1, '0', 2], [1, '2', 3], [2, '35', 2], [2, '32', 2], [3, '0', 2], [3, '4', 2], [4, '35', 2], [4, '22', 2], [5, '2', 2], [5, '35', 2], [6, '15', 1],
+      [7, '0', 2], [8, '4', 1], [8, '4', 1], [8, '13', 2], [7, '33', 3]],
+    // [slot, number] or [slot, number, shooter's number, [made…]] for a shooting foul
+    fouls: [[1, '2'], [2, '35', '11', [false, false]], [3, '22'], [3, '2'], [5, '13'], [6, '15'], [7, '0'], [8, '24'], [8, '33']],
+    tos: [[5, '30', '4:45'], [8, 'F', '1:02']],
+  },
+};
+
+function buildEvents(home, vis, upToSlot, extraAt = {}) {
+  let k = 0;
+  const id = () => 'd' + (++k);
+  const evs = [];
+  const team = { home, vis };
+  for (let s = 1; s <= upToSlot; s++) {
+    evs.push({ id: id(), t: s, type: s === 1 ? 'start' : 'seg', lineups: { home: PLAN.home.segs[s].map(n => pid(home, n)), vis: PLAN.vis.segs[s].map(n => pid(vis, n)) } });
+    if (s === 1) evs.push({ id: id(), t: s, type: 'arrow', side: 'vis' });
+    for (const side of ['home', 'vis']) {
+      for (const [ps, n, v] of PLAN[side].pts) if (ps === s) evs.push({ id: id(), t: s, type: 'pts', side, pid: pid(team[side], n), v });
+      for (const [fs, n, sn, res] of PLAN[side].fouls) if (fs === s) evs.push({ id: id(), t: s, type: 'foul', side, pid: pid(team[side], n), ...(sn ? { shots: { pid: pid(team[side === 'home' ? 'vis' : 'home'], sn), res } } : {}) });
+      for (const [ts, kind, clock] of PLAN[side].tos) if (ts === s) evs.push({ id: id(), t: s, type: 'to', side, kind, clock });
+    }
+    if (s === 3 || s === 6) evs.push({ id: id(), t: s, type: 'poss', side: s === 3 ? 'vis' : 'home' });
+    if (extraAt[s]) evs.push(...extraAt[s].map(e => ({ id: id(), t: s, ...e })));
+  }
+  return evs;
+}
+
+function makeGame(id, status, hawksHome, upToSlot, info) {
+  const home = toSide(HAWKS, { '12': { st: 'n', why: 'Missed practice' } });
+  const vis = toSide(FOXES, { '45': { st: 'a' } });
+  for (const p of home.roster) p.starter = PLAN.home.segs[1].includes(p.n);
+  for (const p of vis.roster) p.starter = PLAN.vis.segs[1].includes(p.n);
+  const g = {
+    id, v: 1, status, created: Date.now(), demo: true,
+    info: { gameNo: '214', location: 'St. Mary Gym', conference: 'West', gender: 'B', time: '10:00', actualStart: '10:04', finished: '', ...info },
+    rules: presetFor(6, 'quarter'),
+    teams: { home, vis },
+    events: [],
+    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: 'A. Lee', timer: 'J. Park', refs: ['D. Shah', 'L. Moreno'], issue: '' },
+  };
+  g.events = upToSlot ? buildEvents(HAWKS, FOXES, upToSlot) : [];
+  if (upToSlot) { const S = derive(g); g.summaryScore = { home: S.score.home, vis: S.score.vis }; }
+  return g;
+}
+
+function seedDemo(store) {
+  store.saveTeams([toTeam(HAWKS), toTeam(FOXES), toTeam(GREEN)]);
+  store.saveSettings({ ...store.settings(), scorer: 'A. Lee', timer: 'J. Park', location: 'St. Mary Gym', conference: 'West' });
+
+  const done = makeGame('demo-final', 'final', true, 8, { date: '2026-12-06', gameNo: '198', actualStart: '10:03', finished: '11:01' });
+  Object.assign(done.end, { scoreboardOk: true, officialsOnTime: true, ejected: false, injured: false });
+  store.saveGame(done);
+
+  // In progress: Q2, segment 1. Leo P. (#5) has just picked up a 3rd foul.
+  const live = makeGame('demo-live', 'live', true, 3, { date: '2026-12-13', gameNo: '214' });
+  live.events.push({ id: 'dx1', t: 99, type: 'foul', side: 'home', pid: pid(HAWKS, '5') });
+  store.saveGame(live);
+
+  // A new game against Green Wave, teams picked, ready for check-in.
+  const fresh = {
+    id: 'demo-new', v: 1, status: 'setup', created: Date.now(), demo: true,
+    info: { date: '2026-12-20', time: '13:00', gameNo: '231', location: 'St. Mary Gym', conference: 'West', gender: 'B', actualStart: '', finished: '' },
+    rules: presetFor(6, 'quarter'),
+    teams: { home: toSide(GREEN), vis: toSide(HAWKS) },
+    events: [],
+    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: 'A. Lee', timer: 'J. Park', refs: ['', ''], issue: '' },
+  };
+  store.saveGame(fresh);
+}
+
+// ---- js/print.js
+// The printout: the game drawn onto the layout of the official CYO basketball scoresheet
+// (landscape 17 × 11). Everything the app fills in is blue, like ink on the paper form.
+
+
+
+
+function renderPrint(el, g, go) {
+  const settings = store.settings();
+  let paper = settings.paper || 'letter';
+  el.innerHTML = `<div class="ptools"><button class="back" data-act="back">‹ Back</button><div style="flex:1"></div>
+      <span class="muted" style="font-size:14px">Paper</span>
+      <div class="seg"><button data-act="paper" data-v="letter">Letter</button><button data-act="paper" data-v="tabloid">11 × 17</button></div>
+      <button class="primary" data-act="print">🖨 Print or save as PDF</button></div>
+    <div class="pwrap"><div class="pscale"><div id="paper">${paperHtml(g, derive(g))}</div></div></div>`;
+  const style = document.getElementById('pagesize') || Object.assign(document.head.appendChild(document.createElement('style')), { id: 'pagesize' });
+  const fit = () => {
+    el.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.v === paper));
+    style.textContent = paper === 'letter'
+      ? '@page{size:11in 8.5in;margin:.25in} @media print{.pscale{zoom:.59 !important}}'
+      : '@page{size:17in 11in;margin:.25in} @media print{.pscale{zoom:.91 !important}}';
+    const w = el.querySelector('.pwrap').clientWidth - 32;
+    el.querySelector('.pscale').style.zoom = Math.min(1, w / 1700);
+  };
+  fit();
+  window.addEventListener('resize', fit);
+  bind(el, {
+    back: () => { window.removeEventListener('resize', fit); go(`#/game/${g.id}/end`); },
+    paper: b => { paper = b.dataset.v; settings.paper = paper; store.saveSettings(settings); fit(); },
+    print: () => (DEMO ? toast('In the demo this stops here. On the iPad it opens the print dialog (print, or save as PDF).') : window.print()),
+  });
+}
+
+function paperHtml(g, S) {
+  let h = '';
+  const B = (x, y, w, hh, st) => { h += `<div class="b" style="left:${x}px;top:${y}px;width:${w}px;height:${hh}px;${st || ''}"></div>`; };
+  const T = (x, y, txt, st) => { h += `<div class="t" style="left:${x}px;top:${y}px;${st || ''}">${txt}</div>`; };
+  const F = (x, y, txt, st) => { h += `<div class="f" style="left:${x}px;top:${y}px;${st || ''}">${txt}</div>`; };
+  const SL = (x, y, w, hh) => { h += `<svg class="x" style="left:${x}px;top:${y}px" width="${w}" height="${hh}"><line x1="2" y1="${hh - 2}" x2="${w - 2}" y2="2" stroke="#1e40af" stroke-width="2"/></svg>`; };
+  const X = (x, y, w, hh) => { h += `<svg class="x" style="left:${x}px;top:${y}px" width="${w}" height="${hh}"><line x1="2" y1="${hh - 2}" x2="${w - 2}" y2="2" stroke="#1e40af" stroke-width="2"/><line x1="2" y1="2" x2="${w - 2}" y2="${hh - 2}" stroke="#1e40af" stroke-width="2"/></svg>`; };
+  const CIRC = (x, y, w, hh) => { h += `<svg class="x" style="left:${x}px;top:${y}px" width="${w}" height="${hh}"><ellipse cx="${w / 2}" cy="${hh / 2}" rx="${w / 2 - 1}" ry="${hh / 2 - 1}" fill="none" stroke="#1e40af" stroke-width="2"/></svg>`; };
+  const ring = (txt, on) => (on ? `<span class="ring">${txt}</span>` : txt);
+  const info = g.info, E = g.end || {};
+  const date = info.date ? info.date.split('-').map(Number) : null;
+  const sumP = (side, pid) => Object.values(S.pts[side][pid] || {}).flat().reduce((a, b) => a + b, 0);
+  const otTotal = side => Object.entries(S.qScore[side]).filter(([p]) => +p > 4).reduce((a, [, v]) => a + v, 0);
+
+  T(0, 16, 'BASKETBALL&nbsp;&nbsp;SCORESHEET', 'width:1700px;text-align:center;font-size:24px;font-weight:900;letter-spacing:4px');
+  // header left
+  B(35, 55, 686, 66); B(35, 55, 686, 35, 'border-width:0 0 1.3px 0');
+  T(40, 68, 'Date:', 'font-size:17px'); if (date) F(90, 66, `${date[1]}/${date[2]}/${date[0]}`, 'font-size:16px');
+  T(218, 68, 'Location:', 'font-size:17px'); F(300, 66, esc(info.location), 'font-size:16px;max-width:150px;overflow:hidden');
+  T(457, 68, 'Conference:', 'font-size:17px'); F(560, 66, esc(info.conference), 'font-size:16px');
+  B(216, 55, 0, 35, 'border-width:0 0 0 1.3px'); B(455, 55, 0, 35, 'border-width:0 0 0 1.3px');
+  T(48, 98, `${ring('BOYS', info.gender !== 'G')} &nbsp;&nbsp;${ring('GIRLS', info.gender === 'G')}`, 'font-size:13px');
+  B(150, 90, 0, 31, 'border-width:0 0 0 1.3px');
+  const gr = g.rules.grade;
+  T(156, 92, `Level of Play: &nbsp;&nbsp;1) ${ring('8th', gr === 8)} &nbsp;&nbsp;2) ${ring('7th', gr === 7)} &nbsp;&nbsp;3) ${ring('6th', gr === 6)} &nbsp;&nbsp;4) ${ring('5th', gr === 5)} &nbsp;&nbsp;5) 4th &nbsp;&nbsp;6) 3rd<br><span style="padding-left:94px">7) 12th &nbsp;&nbsp;8) 10th</span>`);
+  T(748, 62, '<div style="width:200px;height:52px;display:flex;align-items:center;justify-content:center;font-family:Georgia,serif;font-style:italic;font-weight:700;font-size:20px">CYO Athletics</div>');
+  // header right
+  B(975, 55, 686, 66); B(975, 55, 686, 35, 'border-width:0 0 1.3px 0');
+  [[980, 'Scheduled<br>Game Start:', info.time], [1120, 'Actual Time<br>Game Started:', info.actualStart], [1270, 'Actual Time<br>Game Finished:', info.finished], [1428, 'Site Director<br>Signature', '']]
+    .forEach(([x, l, v], i) => { if (i) B(x - 3, 55, 0, 35, 'border-width:0 0 0 1.3px'); T(x, 58, l, 'font-size:11px'); if (v) F(x + 76, 68, esc(fmtTime(v)), 'font-size:13px'); });
+  T(1012, 92, 'POSSESSION', 'font-size:13px'); T(983, 106, '(use H or V to indicate Possession', 'font-size:8px');
+  for (let i = 0; i < 22; i++) { B(1134 + i * 24.3, 90, 24.3, 31, 'border-width:0 0 0 1.3px'); if (S.poss[i]) F(1140 + i * 24.3, 98, S.poss[i] === 'home' ? 'H' : 'V', 'font-size:14px'); }
+
+  // running score columns
+  const runCol = (x, side, label) => {
+    B(x, 120, 66, 840); T(x, 123, `Running<br>Score<br>${label}`, 'width:66px;text-align:center;font-size:12px');
+    B(x, 168, 66, 0, 'border-width:1.3px 0 0 0');
+    const fin = S.score[side];
+    for (let i = 0; i < 46; i++) {
+      const y = 172 + i * 15.6;
+      [[i + 1, x + 6], [i + 47, x + 38]].forEach(([n, xx]) => { T(xx, y, n, 'font-size:12px;width:22px;text-align:right'); if (n <= fin) SL(xx + 2, y - 1, 22, 15); if (n === fin) CIRC(xx - 2, y - 3, 30, 19); });
+    }
+    B(x, 890, 66, 70, 'border-width:1.3px 0 0 0'); T(x, 898, 'FINAL<br>SCORE', 'width:66px;text-align:center;font-size:13px');
+    F(x, 930, fin, 'width:66px;text-align:center;font-size:20px');
+    if (fin > 92) F(x, 875, `(${fin})`, 'width:66px;text-align:center;font-size:12px');
+  };
+  runCol(778, 'home', 'HOME'); runCol(848, 'vis', 'VISITOR');
+
+  // team blocks
+  const team = (x0, side) => {
+    const t = g.teams[side], isHome = side === 'home';
+    B(x0, 120, 738, 840);
+    T(x0 + 4, 134, (isHome ? 'HOME' : 'VISITING') + '<br>TEAM:', 'font-size:17px'); F(x0 + 70, 148, esc(t.name), 'font-size:17px;max-width:265px;overflow:hidden');
+    B(x0 + 340, 120, 0, 48, 'border-width:0 0 0 1.3px'); T(x0 + 348, 132, 'Coaches<br>Name:', 'font-size:15px'); F(x0 + 410, 148, esc(t.coach), 'font-size:14px;max-width:125px;overflow:hidden');
+    B(x0 + 540, 120, 198, 48, 'border-width:0 0 0 1.3px'); B(x0 + 540, 144, 198, 0, 'border-width:1.3px 0 0 0');
+    T(x0 + 546, 126, 'Final Score:'); F(x0 + 630, 124, S.score[side], 'font-size:14px'); T(x0 + 546, 150, 'Uniform Color:'); F(x0 + 640, 148, esc(t.uniform), 'font-size:13px');
+    B(x0, 168, 738, 0, 'border-width:1.3px 0 0 0');
+    T(x0 + 10, 174, 'Please list players in numerical<br>&nbsp;&nbsp;order by uniform number', 'font-size:10.5px;width:190px;text-align:center');
+    T(x0 + 20, 205, 'Print Players<br>First and Last Name', 'font-size:10.5px;text-align:center;width:130px'); T(x0 + 152, 205, 'Uniform<br>Number', 'font-size:10.5px;text-align:center;width:55px');
+    const sx = x0 + 208, fx = x0 + 320, qx = x0 + 390;
+    B(sx, 168, 106, 566, 'border-width:0 1.3px 0 1.3px'); T(sx, 172, 'Segments of<br>Participation', 'width:106px;text-align:center;font-size:11px');
+    T(sx, 203, 'First<br>Half', 'width:53px;text-align:center;font-size:11px'); T(sx + 53, 203, 'Second<br>Half', 'width:53px;text-align:center;font-size:11px');
+    B(fx, 168, 66, 566, 'border-width:0 1.3px 0 1.3px'); T(fx, 183, 'Personal<br>Fouls', 'width:66px;text-align:center;font-size:11px');
+    B(qx, 168, 348, 566, 'border-width:0 0 0 1.3px');
+    T(qx, 180, 'First Half', 'width:140px;text-align:center;font-size:11px'); T(qx + 140, 180, 'Second Half', 'width:140px;text-align:center;font-size:11px'); T(qx + 280, 190, 'OT', 'width:68px;text-align:center;font-size:11px');
+    ['1st Qtr.', '2nd Qtr.', '3rd Qtr.', '4th Qtr.'].forEach((l, i) => T(qx + i * 70, 210, l, 'width:70px;text-align:center;font-size:11px'));
+    B(qx, 198, 280, 0, 'border-width:1.3px 0 0 0');
+    for (let i = 1; i <= 4; i++) B(qx + i * 70, i === 2 || i === 4 ? 168 : 198, 0, i === 2 || i === 4 ? 566 : 536, 'border-width:0 0 0 1.3px');
+    B(x0 + 208, 232, 530, 0, 'border-width:1.3px 0 0 0');
+    const play = playingRoster(t);
+    const regs = play.filter(p => !p.guest).sort(jerseySort), gs = play.filter(p => p.guest).sort(jerseySort);
+    const slots = []; for (let i = 0; i < 13; i++) slots.push(regs[i] || null); for (let i = 0; i < 3; i++) slots.push(gs[i] || null);
+    slots.forEach((p, i) => {
+      const y = 232 + i * 31;
+      B(x0 + 8, y + 27, 140, 0, 'border-width:1.3px 0 0 0;border-color:#555'); B(x0 + 155, y + 27, 45, 0, 'border-width:1.3px 0 0 0;border-color:#555');
+      B(qx, y + 31, 348, 0, 'border-width:1px 0 0 0;border-color:#888');
+      const cr = p && S.credited[side][p.id];
+      for (let s = 0; s < 8; s++) { const bx = sx + 4 + s * 12.4; B(bx, y + 5, 12.4, 21, 'border-width:1px;border-color:#555'); T(bx + 3, y + 9, s + 1, 'font-size:10px'); if (cr && cr.has(s + 1)) X(bx, y + 5, 12.4, 21); }
+      const fc = p ? (S.fouls[side][p.id] || 0) : 0;
+      for (let s = 0; s < 5; s++) { const bx = fx + 4 + s * 11.6; B(bx, y + 5, 11.6, 21, 'border-width:1px;border-color:#555'); T(bx + 3, y + 9, s + 1, 'font-size:10px'); if (s < fc) SL(bx, y + 5, 11.6, 21); }
+      if (p) {
+        F(x0 + 10, y + 8, esc(p.nm), 'font-size:14px;max-width:140px;overflow:hidden'); F(x0 + 160, y + 8, esc(p.n), 'font-size:14px;width:36px;text-align:center');
+        const byP = S.pts[side][p.id] || {};
+        for (let q = 1; q <= 4; q++) if (byP[q] && byP[q].length) F(qx + (q - 1) * 70 + 5, y + 8, byP[q].join(' '), 'font-size:14px;letter-spacing:1px;max-width:62px;overflow:hidden');
+        const ot = Object.entries(byP).filter(([k]) => +k > 4).flatMap(([, v]) => v);
+        if (ot.length) F(qx + 285, y + 8, ot.join(' '), 'font-size:14px;letter-spacing:1px;max-width:60px;overflow:hidden');
+      }
+      if (i === 13) T(x0 + 4, y - 12, 'Guest Players', 'font-size:13px');
+    });
+    if (regs.length > 13 || gs.length > 3) F(x0 + 10, 718, `+ ${Math.max(0, regs.length - 13) + Math.max(0, gs.length - 3)} more player(s) not shown — see the app`, 'font-size:11px');
+    // unable to participate
+    T(x0 + 20, 740, 'Players unable to participate', 'font-size:13px'); T(x0 + 350, 740, 'Reason player is unable to play in this game', 'font-size:13px');
+    for (let i = 0; i < 3; i++) { const y = 775 + i * 22; B(x0 + 4, y, 140, 0, 'border-width:1.3px 0 0 0'); B(x0 + 155, y, 45, 0, 'border-width:1.3px 0 0 0'); B(x0 + 208, y, 525, 0, 'border-width:1.3px 0 0 0'); }
+    t.roster.filter(p => p.st === 'n').sort(jerseySort).slice(0, 3).forEach((p, i) => { F(x0 + 10, 758 + i * 22, esc(p.nm), 'font-size:13px'); F(x0 + 160, 758 + i * 22, esc(p.n), 'font-size:13px'); F(x0 + 215, 758 + i * 22, esc(p.why), 'font-size:13px'); });
+    // bottom: timeouts / team fouls / score by quarters
+    B(x0, 833, 738, 127, 'border-width:1.3px 0 0 0');
+    B(x0 + 303, 833, 0, 127, 'border-width:0 0 0 1.3px'); B(x0 + 520, 833, 0, 127, 'border-width:0 0 0 1.3px');
+    T(x0, 838, 'TIME OUTS', 'width:303px;text-align:center;font-size:14px;font-weight:700;letter-spacing:1px');
+    B(x0, 856, 738, 0, 'border-width:1.3px 0 0 0');
+    const tk = ['F', 'F', 'F', '30', '30'], usedAt = {};
+    let fI = 0, tI = 3; const extra = [];
+    for (const u of S.tos[side]) { if (u.kind === 'F') { if (fI < 3) usedAt[fI++] = u; else extra.push(u); } else if (tI < 5) usedAt[tI++] = u; }
+    const qName = p => (p <= 4 ? `Q${p}` : 'OT');
+    tk.forEach((k, i) => {
+      const cx = x0 + 84 + i * 48;
+      T(cx, 862, k, `width:24px;height:20px;border:1.3px solid #111;${k === '30' ? 'border-radius:50%' : 'border-radius:3px'};text-align:center;font-size:12px;font-weight:700;line-height:20px`);
+      if (usedAt[i]) { SL(cx - 2, 860, 28, 24); F(cx - 2, 893, qName(usedAt[i].period), 'font-size:12px'); if (usedAt[i].clock) F(cx - 6, 915, esc(usedAt[i].clock), 'font-size:12px'); }
+      B(cx - 8, 906, 40, 0, 'border-width:1px 0 0 0'); B(cx - 8, 928, 40, 0, 'border-width:1px 0 0 0'); B(cx - 8, 950, 40, 0, 'border-width:1px 0 0 0');
+    });
+    if (extra.length) F(x0 + 8, 952, `+ OT full: ${extra.map(u => esc(u.clock || qName(u.period))).join(', ')}`, 'font-size:10px');
+    T(x0 + 8, 893, 'Quarter', 'font-size:13px'); T(x0 + 8, 915, 'Time', 'font-size:13px'); T(x0 + 8, 937, 'Player', 'font-size:13px');
+    T(x0 + 303, 838, 'TEAM FOULS', 'width:217px;text-align:center;font-size:14px;font-weight:700;letter-spacing:1px');
+    T(x0 + 303, 862, 'First Half', 'width:108px;text-align:center;font-size:12px;font-weight:700'); T(x0 + 411, 862, 'Second Half', 'width:108px;text-align:center;font-size:12px;font-weight:700');
+    B(x0 + 303, 882, 217, 0, 'border-width:1.3px 0 0 0');
+    const fl = S.foulList[side], tf1 = fl.filter(f => f.period <= 2).length, tf2 = fl.filter(f => f.period > 2).length;
+    for (let half = 0; half < 2; half++) for (let i = 0; i < 10; i++) {
+      const bx = x0 + 303 + half * 108 + (i % 5) * 21.6, by = 882 + (i < 5 ? 0 : 39); B(bx, by, 21.6, 39, 'border-width:0 1px 1px 0');
+      T(bx, by + 12, i + 1, 'width:21.6px;text-align:center;font-size:12px;font-weight:700'); if (i < (half ? tf2 : tf1)) SL(bx, by, 21.6, 39);
+    }
+    T(x0 + 520, 838, 'Score by Quarters', 'width:218px;text-align:center;font-size:14px;font-weight:700;letter-spacing:1px');
+    const hasOT = S.slot > 8;
+    ['1', '2', '3', '4', 'OT'].forEach((l, i) => {
+      T(x0 + 520 + i * 43.6, 862, l, 'width:43.6px;text-align:center;font-size:13px;font-weight:700'); B(x0 + 520 + i * 43.6, 856, 0, 104, 'border-width:0 0 0 1px');
+      const v = i < 4 ? (S.qScore[side][i + 1] || 0) : hasOT ? otTotal(side) : '';
+      F(x0 + 520 + i * 43.6, 910, v, 'width:43.6px;text-align:center;font-size:17px');
+    });
+    B(x0 + 520, 882, 218, 0, 'border-width:1.3px 0 0 0');
+  };
+  team(35, 'home'); team(922, 'vis');
+
+  // footer
+  B(35, 965, 462, 100); T(39, 976, '<b><u>PLEASE PRINT</u></b>', 'font-size:14px');
+  [['Referee:', 268, 995, E.refs?.[0]], ['Scorer:', 39, 1022, E.scorer], ['Referee:', 268, 1022, E.refs?.[1]], ['Timer:', 39, 1048, E.timer], ['Referee:', 268, 1048, '']]
+    .forEach(([l, x, y, v]) => { T(x, y - 6, l, 'font-size:14px'); B(x + 56, y + 8, 160, 0, 'border-width:1.3px 0 0 0'); if (v) F(x + 62, y - 8, esc(v), 'font-size:13px;max-width:150px;overflow:hidden'); });
+  B(497, 965, 1078, 55);
+  const yn = (v, yes) => (yes ? ring('YES', v === true) : ring('NO', v === false));
+  T(502, 971, `Were the officials on time &nbsp;&nbsp;${yn(E.officialsOnTime, 1)} &nbsp;&nbsp;&nbsp;${yn(E.officialsOnTime, 0)} &nbsp;&nbsp;&nbsp;If “NO” please explain`, 'font-size:13.5px');
+  T(502, 989, `Was anyone ejected during the game? &nbsp;&nbsp;${yn(E.ejected, 1)} &nbsp;&nbsp;&nbsp;${yn(E.ejected, 0)} &nbsp;&nbsp;&nbsp;Was anyone injured during the game? &nbsp;&nbsp;${yn(E.injured, 1)} &nbsp;&nbsp;&nbsp;${yn(E.injured, 0)} &nbsp;&nbsp;&nbsp;Please explain any “YES” answers`, 'font-size:13.5px');
+  T(502, 1023, 'Please report them to the CYO Commissioner/Office immediately.', 'font-size:13.5px');
+  if (E.issue) F(502, 1042, 'Participation issue: ' + esc(E.issue), 'font-size:12px;max-width:1060px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis');
+  T(35, 1072, 'White, CYO COPY — Yellow, HOME COPY — Pink, VISITING COPY', 'font-size:12px');
+  T(1250, 1072, `<span style="color:#1e40af">Blue = filled in by the Score Sheet app${g.status === 'final' ? '' : ' · game not finalized'}</span>`, 'font-size:12px');
+  return h;
+}
+
+// ---- js/screens/setup.js
+// Game setup (grade, teams) and check-in (who is here, guests, starters).
+
+
+
+
+
+const SIDE_LABEL = { home: 'Home team', vis: 'Visiting team' };
+
+function rulesList(R) {
+  return `<ul class="rules">
+    <li><b>Quarters:</b> ${esc(R.text.quarters)}</li>
+    <li><b>Participation:</b> ${esc(R.text.participation)}</li>
+    <li><b>Substitution:</b> ${esc(COMMON.substitution)}</li>
+    <li><b>Timeouts:</b> ${esc(COMMON.timeoutText)}</li>
+    <li><b>Team fouls:</b> bonus (two shots) from the 5th team foul each ${R.bonusPer === 'half' ? 'half' : 'quarter'}. 5 personal fouls and a player is out.</li>
+    <li><b>Point differential:</b> ${R.diff}. ${esc(R.text.other)}</li>
+  </ul>`;
+}
+
+function rosterFromTeam(team) {
+  return team.players.slice().sort(jerseySort).map(p => ({ id: p.id, n: String(p.n), nm: p.nm, guest: false, st: 'p', why: '', starter: false }));
+}
+
+// ---------------------------------------------------------------- setup
+function renderSetup(el, g, go) {
+  const save = () => store.saveGame(g);
+  const picking = { home: !g.teams.home.teamId && !g.teams.home.name, vis: !g.teams.vis.teamId && !g.teams.vis.name };
+  const draw = () => {
+    const R = g.rules, info = g.info;
+    const ready = g.teams.home.name && g.teams.vis.name && (g.teams.home.teamId !== g.teams.vis.teamId || !g.teams.home.teamId);
+    const sideCard = side => {
+      const t = g.teams[side];
+      if (t.name && !picking[side]) {
+        const saved = t.teamId && store.team(t.teamId);
+        return `<div class="card"><h2>${SIDE_LABEL[side]}</h2>
+          <div class="teamtile" style="--tc:${t.color}"><div class="swatch"></div>
+            <div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:800">${esc(t.name)}</div>
+            <div class="muted" style="font-size:13px">${saved ? `Saved team · ${saved.players.length} on the roster` : 'New team'}</div></div>
+            <button class="ghost" data-act="change" data-side="${side}">Change</button></div>
+          <div class="row" style="margin-top:12px"><div class="field"><label>Coach</label><input name="coach" data-side="${side}" value="${esc(t.coach)}" autocomplete="off"></div>
+            <div class="field" style="flex:.6"><label>Uniform color</label><input name="uniform" data-side="${side}" value="${esc(t.uniform)}" autocomplete="off"></div></div></div>`;
+      }
+      const other = g.teams[side === 'home' ? 'vis' : 'home'].teamId;
+      const all = store.teams().filter(x => x.id !== other);
+      const match = all.filter(x => x.grade === R.grade && x.gender === info.gender), rest = all.filter(x => !match.includes(x));
+      const btn = x => `<button data-act="pick" data-side="${side}" data-id="${x.id}" style="--tc:${x.color}"><span style="display:flex;align-items:center;gap:10px"><span class="sw"></span>${esc(x.name)} · ${x.grade}th ${x.gender === 'G' ? 'Girls' : 'Boys'}</span><span class="muted" style="font-size:13px">${x.players.length} players</span></button>`;
+      return `<div class="card"><h2>${SIDE_LABEL[side]}</h2>
+        <div class="tlist">${match.map(btn).join('')}${rest.length ? `<div class="muted" style="font-size:12px;margin-top:4px">Other grades</div>${rest.map(btn).join('')}` : ''}</div>
+        <div class="row" style="margin-top:10px"><div class="field"><input name="newname" data-side="${side}" placeholder="New team name (add players at check-in)" autocomplete="off"></div>
+          <button class="ghost" data-act="newteam" data-side="${side}">＋ Add</button></div></div>`;
+    };
+    el.innerHTML = `<div class="hdr"><div class="side"><button class="back" data-act="home">‹ Home</button></div><h1>New game</h1>
+      <div class="side r"><button class="danger" data-act="discard">Discard</button><button class="primary" data-act="next" ${ready ? '' : 'disabled'}>Check-in ›</button></div></div>
+      <div class="body"><div class="grid2">
+        <div class="col">
+          <div class="card"><h2>Game</h2>
+            <div class="row"><div class="field"><label>Date</label><input type="date" name="date" value="${esc(info.date)}"></div>
+              <div class="field"><label>Scheduled start</label><input type="time" name="time" value="${esc(info.time)}"></div>
+              <div class="field" style="flex:.6"><label>Game #</label><input name="gameNo" value="${esc(info.gameNo)}" inputmode="numeric" autocomplete="off"></div></div>
+            <div class="row"><div class="field"><label>Location</label><input name="location" value="${esc(info.location)}" autocomplete="off"></div>
+              <div class="field" style="flex:.7"><label>Conference</label><input name="conference" value="${esc(info.conference)}" autocomplete="off"></div></div>
+            <div class="row"><div class="field" style="flex:.8"><label>Boys / Girls</label>
+                <div class="seg"><button data-act="gender" data-v="B" class="${info.gender !== 'G' ? 'on' : ''}">Boys</button><button data-act="gender" data-v="G" class="${info.gender === 'G' ? 'on' : ''}">Girls</button></div></div>
+              <div class="field"><label>Level of play (loads the rules)</label>
+                <div class="seg">${[5, 6, 7, 8].map(n => `<button data-act="grade" data-v="${n}" class="${R.grade === n ? 'on' : ''}">${n}th</button>`).join('')}</div></div></div>
+          </div>
+          <div class="card"><h2>Rules for ${esc(R.label)} · 2026–27 rulebook</h2>${rulesList(R)}</div>
+        </div>
+        <div class="col">${sideCard('home')}
+          <div style="text-align:center;margin:-6px 0"><button class="ghost" data-act="swap" style="padding:6px 14px;font-size:13px;min-height:34px">⇅ Swap home and visitor</button></div>
+          ${sideCard('vis')}</div>
+      </div></div>`;
+  };
+  const setTeam = (side, team) => {
+    g.teams[side] = { teamId: team.id, name: team.name, color: team.color, coach: team.coach, uniform: team.uniform, roster: rosterFromTeam(team) };
+    picking[side] = false;
+    if (g.teams.home.color === g.teams.vis.color && g.teams.home.name) {
+      const used = new Set([g.teams.home.color]);
+      g.teams[side].color = COLORS.find(c => !used.has(c));
+    }
+    save(); draw();
+  };
+  draw();
+  bind(el, {
+    home: () => go('#/'),
+    discard: async () => { if (await confirmBox('Discard this game?', 'The setup so far is deleted. Saved teams are kept.', 'Discard', true)) { store.deleteGame(g.id); go('#/'); } },
+    next: () => go(`#/game/${g.id}/check`),
+    gender: b => { g.info.gender = b.dataset.v; save(); draw(); },
+    grade: b => { g.rules = presetFor(+b.dataset.v, store.settings().bonusPer); save(); draw(); },
+    change: b => { picking[b.dataset.side] = true; draw(); },
+    pick: b => setTeam(b.dataset.side, store.team(b.dataset.id)),
+    newteam: b => {
+      const side = b.dataset.side, inp = el.querySelector(`input[name=newname][data-side=${side}]`);
+      const name = inp.value.trim(); if (!name) { inp.focus(); return; }
+      const t = newTeam(name, g.rules.grade, g.info.gender); store.saveTeam(t); setTeam(side, t);
+    },
+    swap: () => { [g.teams.home, g.teams.vis] = [g.teams.vis, g.teams.home]; [picking.home, picking.vis] = [picking.vis, picking.home]; save(); draw(); },
+    input: f => {
+      if (f.dataset.side && (f.name === 'coach' || f.name === 'uniform')) { g.teams[f.dataset.side][f.name] = f.value; save(); return; }
+      if (f.name in g.info) { g.info[f.name] = f.value; save(); }
+    },
+  });
+}
+
+// ---------------------------------------------------------------- check-in
+function renderCheck(el, g, go) {
+  const save = () => store.saveGame(g);
+  const live = g.status !== 'setup';
+  const draw = () => {
+    const S = live ? derive(g) : null;
+    const probs = live ? { home: [], vis: [] } : startCheck(g);
+    const blocking = SIDES.some(s => probs[s].some(p => p.level === 'error'));
+    const col = side => {
+      const t = g.teams[side];
+      const { errors } = validateRoster(t);
+      const errById = Object.fromEntries(errors.map(e => [e.id, e.msg]));
+      const playing = playingRoster(t), nS = playing.filter(p => p.starter).length, want = Math.min(5, playing.length);
+      const R = g.rules, req = R.participation.find(r => playing.length <= r.maxPlayers);
+      const sit = R.sitOut && playing.length >= R.sitOut.minPlayers;
+      const played = id => S && S.played[side][id] && S.played[side][id].size > 0;
+      const row = p => {
+        const locked = live && played(p.id);
+        return `<div class="crow ${p.st !== 'p' ? 'dim' : ''} ${errById[p.id] ? 'err' : ''}">
+          <span class="num">${esc(p.n || '?')}</span>
+          <span style="min-width:0"><button class="linkbtn" data-act="editp" data-side="${side}" data-id="${p.id}" style="color:inherit;font-weight:600;padding:4px 0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">${esc(p.nm || '(no name)')}</button>
+            ${errById[p.id] ? `<span class="pill bad">${esc(errById[p.id])}</span>` : ''}${p.st === 'n' ? `<div class="why">${esc(p.why || 'reason not given — tap the name')}</div>` : ''}</span>
+          <button class="st ${p.st}" data-act="st" data-side="${side}" data-id="${p.id}" ${locked ? 'disabled' : ''}>${p.st === 'p' ? '✓ Playing' : p.st === 'n' ? 'Here, not playing' : 'Not here'}</button>
+          <span><button class="gbtn ${p.guest ? 'on' : ''}" data-act="guest" data-side="${side}" data-id="${p.id}" ${live ? 'disabled' : ''}>GUEST</button></span>
+          ${live ? '<span></span>' : `<button class="sbtn ${p.starter && p.st === 'p' ? 'on' : ''}" data-act="starter" data-side="${side}" data-id="${p.id}" ${p.st !== 'p' ? 'disabled' : ''}>S</button>`}</div>`;
+      };
+      const regs = t.roster.filter(p => !p.guest).sort(jerseySort), gs = t.roster.filter(p => p.guest).sort(jerseySort);
+      return `<div class="tcard" style="--tc:${t.color}"><div class="tbar"></div>
+        <div class="thead"><div class="nm"><span class="sw"></span>${esc(t.name)} <span class="pill mut">${side === 'home' ? 'HOME' : 'VISITOR'}</span>
+          ${live ? '' : `<span style="margin-left:auto" class="pill ${nS === want && want >= 4 ? 'ok' : 'warn'}">Starters ${nS}/${want}${nS === want && want >= 4 ? ' ✓' : ''}</span>`}</div>
+          <div class="rule"><b>${playing.length} playing</b> → each needs <b>${req.min} segment${req.min > 1 ? 's' : ''}</b> by ${req.by === 7 ? 'the middle of Q4' : 'the end of Q3'}${req.eachHalf ? ', at least one in each half' : ''}${sit ? ` · everyone sits at least 1 segment${R.sitOut.windows.length > 1 ? ' in each half' : ''}` : ''}</div></div>
+        ${probs[side].length ? `<div class="probs">${probs[side].map(p => `<div class="msg ${p.level === 'error' ? 'bad' : 'w'}">${esc(p.msg)}</div>`).join('')}</div>` : ''}
+        <div class="colhd"><span>#</span><span>Player</span><span>Status</span><span>Guest</span><span>${live ? '' : 'Start'}</span></div>
+        ${regs.map(row).join('') || '<div class="empty" style="padding:14px">No players yet — add them below.</div>'}
+        ${gs.length ? `<div class="glabel">Guest players</div>${gs.map(row).join('')}` : ''}
+        <div class="addrow"><input name="addn" data-side="${side}" placeholder="#" inputmode="numeric" style="width:64px" autocomplete="off">
+          <input name="addnm" data-side="${side}" placeholder="Name" style="flex:1;min-width:0" autocomplete="off">
+          <button class="ghost" data-act="add" data-side="${side}" data-guest="0" style="min-height:40px;padding:6px 10px">＋ Player</button>
+          <button class="ghost" data-act="add" data-side="${side}" data-guest="1" style="min-height:40px;padding:6px 10px">＋ Guest</button></div>
+      </div>`;
+    };
+    el.innerHTML = `<div class="hdr"><div class="side"><button class="back" data-act="back">‹ ${live ? 'Back to game' : 'Setup'}</button></div>
+      <h1>${live ? 'Roster · game in progress' : 'Check-in'}${g.info.gameNo ? ' · Game ' + esc(g.info.gameNo) : ''}</h1>
+      <div class="side r">${live ? '' : `<button class="primary" data-act="start" ${blocking ? 'disabled' : ''}>Start game ›</button>`}</div></div>
+      <div class="body">
+        <div class="note" style="margin-bottom:10px">${live
+          ? 'A player who arrives late: set them to <b>✓ Playing</b> — the app records when they arrived (2nd half = half the minimum). Players who have already played cannot be changed here.'
+          : 'Tap a status to cycle <b>Playing → Here, not playing → Not here</b>. Tap <b>S</b> to pick the starters. Tap a name to fix a number or name, or give the reason someone is not playing (it goes on the form).'}</div>
+        <div class="ckgrid">${col('home')}${col('vis')}</div></div>`;
+  };
+  const find = (side, id) => g.teams[side].roster.find(p => p.id === id);
+  draw();
+  bind(el, {
+    back: () => go(`#/game/${g.id}/${live ? 'live' : 'setup'}`),
+    st: b => {
+      const p = find(b.dataset.side, b.dataset.id);
+      const before = p.st;
+      p.st = p.st === 'p' ? 'n' : p.st === 'n' ? 'a' : 'p';
+      if (p.st !== 'p') p.starter = false;
+      if (live) {
+        g.events = g.events.filter(e => !(e.type === 'arrive' && e.pid === p.id && e.side === b.dataset.side));
+        if (p.st === 'p' && before !== 'p') { g.events.push({ id: uid(), t: Date.now(), type: 'arrive', side: b.dataset.side, pid: p.id }); toast(`#${p.n} ${p.nm} checked in late.`); }
+      }
+      save(); draw();
+    },
+    guest: b => { const p = find(b.dataset.side, b.dataset.id); p.guest = !p.guest; save(); draw(); },
+    starter: b => {
+      const side = b.dataset.side, p = find(side, b.dataset.id);
+      const want = Math.min(5, playingRoster(g.teams[side]).length);
+      if (!p.starter && playingRoster(g.teams[side]).filter(x => x.starter).length >= want) { toast(`Already ${want} starters — tap one to take them off first.`); return; }
+      p.starter = !p.starter; save(); draw();
+    },
+    editp: async b => {
+      const side = b.dataset.side, p = find(side, b.dataset.id);
+      const r = await modal({
+        title: `Player · ${g.teams[side].name}`,
+        body: `<div class="row"><div class="field" style="flex:.35"><label>Number</label><input name="n" value="${esc(p.n)}" inputmode="numeric" autocomplete="off"></div>
+          <div class="field"><label>Name</label><input name="nm" value="${esc(p.nm)}" autocomplete="off"></div></div>
+          <div class="field"><label>Reason not playing (only if “Here, not playing”; goes on the form — no medical details)</label><input name="why" value="${esc(p.why)}" placeholder="e.g. missed practice, coach's decision" autocomplete="off"></div>`,
+        buttons: [...(live ? [] : [{ label: 'Remove from this game', value: 'rm', danger: true }]), { label: 'Cancel', value: false }, { label: 'Save', value: true, primary: true }],
+      });
+      if (r.value === 'rm') { g.teams[side].roster = g.teams[side].roster.filter(x => x !== p); save(); draw(); return; }
+      if (!r.value) return;
+      p.n = r.values.n.trim(); p.nm = r.values.nm.trim(); p.why = r.values.why.trim();
+      if (p.n && !LEGAL_NUMBERS.includes(p.n)) toast(`#${p.n} is not a standard uniform number — check it.`);
+      save(); draw();
+    },
+    add: b => {
+      const side = b.dataset.side, guest = b.dataset.guest === '1';
+      const nIn = el.querySelector(`input[name=addn][data-side=${side}]`), nmIn = el.querySelector(`input[name=addnm][data-side=${side}]`);
+      const n = nIn.value.trim(), nm = nmIn.value.trim();
+      if (!n) { nIn.focus(); return; }
+      const p = { id: uid(), n, nm, guest, st: 'p', why: '', starter: false };
+      g.teams[side].roster.push(p);
+      if (live) g.events.push({ id: uid(), t: Date.now(), type: 'arrive', side, pid: p.id });
+      // A regular (not a guest) is also added to the saved team, so it's there next game.
+      if (!guest && g.teams[side].teamId) {
+        const team = store.team(g.teams[side].teamId);
+        if (team && !team.players.some(x => String(x.n) === n)) { team.players.push({ id: p.id, n, nm }); team.players.sort(jerseySort); store.saveTeam(team); }
+      }
+      save(); draw();
+      const again = el.querySelector(`input[name=addn][data-side=${side}]`); again && again.focus();
+    },
+    start: async () => {
+      const probs = startCheck(g);
+      const warns = SIDES.flatMap(s => probs[s].filter(p => p.level === 'warn').map(p => `${g.teams[s].name}: ${p.msg}`));
+      if (warns.length && !(await confirmBox('Start anyway?', warns.join(' '), 'Start game'))) return;
+      const lineups = {};
+      for (const s of SIDES) lineups[s] = playingRoster(g.teams[s]).filter(p => p.starter).map(p => p.id);
+      g.events = [{ id: uid(), t: Date.now(), type: 'start', lineups }];
+      g.status = 'live';
+      if (!g.info.actualStart) g.info.actualStart = nowHm();
+      save(); go(`#/game/${g.id}/live`);
+    },
+  });
+}
+
+// ---- js/screens/live.js
+// The live game: scoreboard, both team panels, scoring, fouls, timeouts, possession,
+// substitutions (at the segment horn and mid-segment), the game log and Undo.
+
+
+
+
+const ord = n => n + (['th', 'st', 'nd', 'rd'][(n % 100 > 10 && n % 100 < 14) ? 0 : n % 10] || 'th');
+
+function renderLive(el, g, go) {
+  if (g.status === 'setup') return go(`#/game/${g.id}/check`);
+  let S = derive(g);
+  let ftId = null;           // the foul whose free-throw panel is open
+  let ftBench = false;       // that panel also lists the shooting team's bench
+  let third = null;          // { side, pid }: a 1st-half 3rd foul, so Sub now pre-selects them
+  let last = '';
+  let ov = null;             // open sheet: { kind: 'seg'|'mid'|'log', … }
+  const readOnly = g.status === 'final';
+
+  const T = side => g.teams[side];
+  const P = (side, pid) => pById(T(side), pid);
+  const pname = (side, pid) => { const p = P(side, pid); return p ? `#${p.n} ${p.nm}` : '?'; };
+  const save = () => { g.summaryScore = { home: S.score.home, vis: S.score.vis }; store.saveGame(g); };
+  const add = ev => { g.events.push({ id: uid(), t: Date.now(), ...ev }); S = derive(g); save(); };
+
+  // ------------------------------------------------------------ describing events
+  function describe(a) {
+    const e = a.ev, tn = e.side ? T(e.side).name : '';
+    switch (e.type) {
+      case 'start': return 'Tip-off — starters on the court';
+      case 'seg': return `${slotLabel(a.slot)} began`;
+      case 'pts': return `+${e.v}${e.v === 1 ? ' FT' : ''} ${pname(e.side, e.pid)} (${tn})`;
+      case 'foul': {
+        let sh = '';
+        if (e.shots) {
+          const who = e.shots.pid ? pname(other(e.side), e.shots.pid) : 'shooter not picked';
+          const r = (e.shots.res || []);
+          const marks = Array.from({ length: e.shots.n }, (_, i) => (r[i] === true ? 'made' : r[i] === false ? 'missed' : '—')).join(', ');
+          sh = ` — free throws: ${who}: ${marks}`;
+        }
+        return `Foul ${pname(e.side, e.pid)} (${tn})${sh}`;
+      }
+      case 'ft': return `Free throw ${e.made ? 'made' : 'missed'} ${pname(e.side, e.pid)} (${tn})`;
+      case 'to': return `${e.kind === 'F' ? 'Full' : '30-second'} timeout, ${tn}${e.clock ? ' at ' + e.clock : ''}`;
+      case 'sub': return `${tn}: out ${e.out.map(id => pname(e.side, id)).join(', ')} → in ${e.in.map(id => pname(e.side, id)).join(', ') || 'nobody'} (${REASONS[e.reason] || e.reason})`;
+      case 'poss': return `Alternating possession to ${tn}`;
+      case 'arrow': return `Possession arrow set to ${tn}`;
+      case 'arrive': return `${pname(e.side, e.pid)} checked in late (${tn})`;
+      case 'credit': return `Officials: ${slotLabel(e.slot)} ${e.on ? 'credited to' : 'taken off'} ${pname(e.side, e.pid)}`;
+      default: return e.type;
+    }
+  }
+
+  // ------------------------------------------------------------ pieces
+  function segBoxes(side, pid) {
+    const cr = S.credited[side][pid], pl = S.played[side][pid];
+    let h = '';
+    for (let s = 1; s <= 8; s++) {
+      let c = '';
+      if (cr && cr.has(s)) c = (s === S.slot && S.court[side].includes(pid)) ? 'now' : 'c';
+      else if (pl && pl.has(s)) c = 'p';
+      h += `<i class="${c}"></i>`; if (s === 4) h += '<b></b>';
+    }
+    const ot = S.slot > 8 && pl ? [...pl].filter(s => s > 8).length : 0;
+    return `<div class="segs">${h}${ot ? `<span style="font-size:10px;font-weight:800;color:var(--ok);margin-left:3px">+OT</span>` : ''}</div>`;
+  }
+  function foulBoxes(c) {
+    let h = ''; for (let i = 1; i <= 5; i++) h += `<i class="${i <= c ? (c >= 5 ? 'f5' : c >= 3 ? 'f3' : 'f') : ''}"></i>`;
+    return `<div class="fls">${h}</div>`;
+  }
+  const pip = (n, max) => { let s = ''; for (let i = 0; i < Math.max(max, n); i++) s += `<i class="${i < n ? '' : 'u'}"></i>`; return s; };
+
+  function sboardTeam(side) {
+    const t = T(side), tf = teamFouls(g, S, side), to = timeoutsLeft(g, S, side);
+    let boxes = ''; for (let i = 1; i <= 5; i++) boxes += `<i class="${i <= tf.count ? (tf.count >= 5 ? 'f5' : 'f') : ''}"></i>`;
+    const fullMax = g.rules.timeouts.F + Math.max(0, S.slot - 8);
+    const per = g.rules.bonusPer === 'half' ? (halfOf(S.slot) === 1 ? '1st half' : '2nd half') : periodLabel(periodOf(S.slot));
+    return `<div class="sbt ${side === 'vis' ? 'v' : ''}">
+      <div class="meta">
+        <div class="tn">${side === 'vis' ? '<span class="tag">VISITOR</span>' : ''}<span class="sw" style="--tc:${t.color}"></span>${esc(t.name)}${side === 'home' ? '<span class="tag">HOME</span>' : ''}</div>
+        <div class="tfr">Team fouls · ${per} <div class="tfb">${boxes}</div> <span>${tf.count}</span>
+          ${tf.bonus ? `<span class="bonus">BONUS — ${esc(T(other(side)).name)} shoots 2</span>` : tf.nextBonus ? '<span class="bonus">next = bonus</span>' : ''}</div>
+        <div class="tos"><button class="tob" data-act="to" data-side="${side}" data-kind="F" ${to.F <= 0 || readOnly ? 'disabled' : ''}>Full <span class="pips">${pip(to.F, fullMax)}</span></button>
+          <button class="tob" data-act="to" data-side="${side}" data-kind="30" ${to['30'] <= 0 || readOnly ? 'disabled' : ''}>30 s <span class="pips">${pip(to['30'], 2)}</span></button></div>
+      </div>
+      <div class="score">${S.score[side]}</div></div>`;
+  }
+
+  function nextLabel() {
+    const n = nextStep(g, S);
+    if (n.kind === 'end') return n.tie ? 'End game (tie) ›' : 'End of game ›';
+    if (n.overtime) return S.slot === 8 ? 'Tied — overtime ›' : 'Tied — another OT ›';
+    if (S.slot === 4) return 'Halftime ›';
+    if (S.slot % 2 === 0) return `End of Q${S.slot / 2} ›`;
+    return 'Next segment ›';
+  }
+
+  function panel(side) {
+    const t = T(side);
+    const part = participation(g, S, side);
+    const list = playingRoster(t).slice().sort(jerseySort);
+    const court = S.court[side];
+    const row = (p, on) => {
+      const info = part.players[p.id] || {};
+      const out = fouledOut(g, S, side, p.id);
+      const isSel = ov && ov.kind === 'pmenu' && ov.side === side && ov.pid === p.id;
+      const pts = Object.values(S.pts[side][p.id] || {}).flat().reduce((a, b) => a + b, 0);
+      let tag = '';
+      if (out) tag = `<span class="need out">${S.dq[side][p.id] ? 'DQ' : 'fouled out'}</span>`;
+      else if (!on && info.failed) tag = `<span class="need bad">short ${info.needs}</span>`;
+      else if (!on && info.must) tag = `<span class="need must">must play</span>`;
+      else if (!on && info.needs) tag = `<span class="need">needs ${info.needs}</span>`;
+      else if (on && info.mustSit) tag = `<span class="need must">must sit next</span>`;
+      if (info.lateHalf) tag += ' <span class="pill mut" style="padding:0 6px;font-size:10px">late</span>';
+      return `<div class="lgrid lrow ${on ? 'on' : 'bench'} ${isSel ? 'sel' : ''} ${out ? 'out' : ''}" data-act="pmenu" data-side="${side}" data-id="${p.id}">
+        <span class="num">${esc(p.n)}</span>
+        <span class="pn">${esc(p.nm)}${p.guest ? ' <span class="gtag">G</span>' : ''}${tag}</span>
+        ${segBoxes(side, p.id)}${foulBoxes(S.fouls[side][p.id] || 0)}
+        <span class="pts">${ftText(S, side, p.id) ? `<small class="ftm">FT ${ftText(S, side, p.id)}</small>` : ''}${pts}</span></div>`;
+    };
+    return `<div class="panel" style="--tc:${t.color}">
+      <div class="phd"><span class="sw"></span><span class="ttl">${esc(t.name)}</span>
+        ${readOnly ? '' : `<button class="subbtn" data-act="mid" data-side="${side}">⇄ Sub now</button>`}</div>
+      <div class="lgrid lcol"><span>#</span><span>On court</span><span>Segments 1–4 | 5–8</span><span>Fouls</span><span style="text-align:right">Pts</span></div>
+      <div class="lrows">
+        ${list.filter(p => court.includes(p.id)).map(p => row(p, true)).join('')}
+        <div class="lsec">Bench</div>
+        ${list.filter(p => !court.includes(p.id)).map(p => row(p, false)).join('')}
+      </div></div>`;
+  }
+
+  // ------------------------------------------------------------ the screen
+  function draw() {
+    const diff = Math.abs(S.score.home - S.score.vis);
+    const flags = S.flags.length;
+    const half = halfOf(S.slot);
+    el.innerHTML = `
+      <div class="sboard">${sboardTeam('home')}
+        <div class="sbc"><div class="sub">${S.slot > 8 ? 'OVERTIME' : `QUARTER ${periodOf(S.slot)} · ${half === 1 ? '1st' : '2nd'} HALF`}${readOnly ? ' · FINAL' : ''}</div>
+          <div class="per">${S.slot > 8 ? esc(slotLabel(S.slot)) : `Q${periodOf(S.slot)} · Seg ${((S.slot - 1) % 2) + 1}`}</div>
+          ${readOnly ? '<button class="nextseg" data-act="toEnd">Final sheet ›</button>' : `<button class="nextseg" data-act="next">${nextLabel()}</button>`}
+          <div style="display:flex;gap:8px;align-items:center"><button class="poss" data-act="poss" ${readOnly ? 'disabled' : ''}>${S.arrow ? `Arrow ▸ ${esc(T(S.arrow).name)}` : 'Set possession arrow'}</button>
+          <span class="sub diff ${diff >= g.rules.diff ? 'hot' : ''}">Diff ${diff} / ${g.rules.diff}</span></div></div>
+        ${sboardTeam('vis')}</div>
+      ${flags ? `<div class="flagbar">ⓘ ${flags} mid-segment substitution${flags === 1 ? '' : 's'} for the officials to confirm the segment credit — settle ${flags === 1 ? 'it' : 'them'} on the end-of-game screen.</div>` : ''}
+      ${diff >= g.rules.diff ? `<div class="flagbar" style="background:#fffbeb;border-color:#fde68a;color:#78350f">Lead of ${diff} (≥ ${g.rules.diff}): point-differential rules apply — no fast break, no pressing.${half === 2 ? ' Once both teams have met participation, the clock no longer stops for whistles or free throws.' : ''}</div>` : ''}
+      <div class="lmain">${panel('home')}${panel('vis')}</div>
+      ${ftPanel()}
+      <div class="actbar">
+        <div class="selchip">${last ? `<span class="lastln">${esc(last)}</span>` : '<b style="color:#94a3b8">Tap +2, +3 or +Foul</b><span class="muted">or tap a player</span>'}</div>
+        <button class="act" data-act="pick" data-v="2" ${readOnly ? 'disabled' : ''}>+2</button>
+        ${g.rules.threePoint ? `<button class="act" data-act="pick" data-v="3" ${readOnly ? 'disabled' : ''}>+3</button>` : ''}
+        <button class="act foul" data-act="pick" data-v="foul" ${readOnly ? 'disabled' : ''}>+Foul</button>
+        <div class="rt">
+          <button class="ghost" data-act="undo" ${g.events.length > 1 && !readOnly ? '' : 'disabled'}>↶ Undo</button>
+          <button class="ghost" data-act="log">☰ Log</button>
+          <button class="ghost" data-act="more">⋯</button></div>
+      </div>
+      ${ov ? drawSheet() : ''}`;
+  }
+
+  // ------------------------------------------------------------ substitution sheets
+  function chip(side, p, state, sub, disabled) {
+    return `<button class="chip ${state || ''}" data-act="chip" data-side="${side}" data-id="${p.id}" data-zone="${ov.zoneOf(side, p.id)}" ${disabled ? 'disabled' : ''} style="--tc:${T(side).color}">
+      ${state === 'out' ? '<span class="badge">OUT</span>' : state === 'in' ? '<span class="badge">IN</span>' : ''}
+      <span class="num">${esc(p.n)}</span><span class="tx"><div class="cn">${esc(p.nm)}</div><div class="cs">${sub}</div></span></button>`;
+  }
+  function zone(kind, sub, inner) {
+    const out = kind === 'out';
+    return `<div class="zone ${kind}"><div class="zh"><span class="ar">${out ? '↓' : '↑'}</span>
+      <span class="zt">${out ? 'GOING OUT' : 'COMING IN'}</span><span class="zs">${sub}</span></div><div class="chips">${inner}</div></div>`;
+  }
+  function swapLine(side, st) {
+    const o = st.out.length, i = st.in.length, n = Math.max(o, i);
+    if (!n) return '<div class="swap"><span class="none">No changes — the same players stay on.</span></div>';
+    const cell = (k, j) => { const id = st[k][j]; if (id == null) return `<span class="pp empty">${k === 'out' ? 'who goes out?' : 'who comes in?'}</span>`; return `<span class="pp ${k}">${esc(pname(side, id))}</span>`; };
+    let rows = ''; for (let j = 0; j < n; j++) rows += `<span class="pair">${cell('out', j)}<span class="to">→</span>${cell('in', j)}</span>`;
+    return `<div class="swap"><span class="lb">Swaps</span>${rows}</div>`;
+  }
+  // Sub-label under each chip: segments, fouls, what the rules need.
+  function chipSub(side, p, part, onCourt) {
+    const info = part.players[p.id] || {}, f = S.fouls[side][p.id] || 0;
+    const bits = [`${info.credits || 0} seg`];
+    if (fouledOut(g, S, side, p.id)) return `<span style="color:var(--bad)">${S.dq[side][p.id] ? 'disqualified' : 'fouled out'} — must go out</span>`;
+    if (f) bits.push(`<span style="${f >= 3 ? 'color:var(--warn)' : ''}">${f} foul${f === 1 ? '' : 's'}</span>`);
+    if (onCourt) { if (info.mustSit) bits.push('<span style="color:var(--bad)">must sit now</span>'); else if (info.notSat && part.sitRule) bits.push("hasn't sat"); }
+    else if (info.failed) bits.push(`<span style="color:var(--bad)">can't reach minimum</span>`);
+    else if (info.must) bits.push('<span style="color:var(--bad);font-weight:800">must play now</span>');
+    else if (info.needs) bits.push(`<span style="color:var(--warn)">needs ${info.needs}</span>`);
+    else bits.push('✓ min');
+    return bits.join(' · ');
+  }
+
+  function openSeg() {
+    const n = nextStep(g, S);
+    if (n.kind === 'end') {
+      confirmBox(n.tie ? 'End the game as a tie?' : 'End of game?', `Final: ${T('vis').name} ${S.score.vis}, ${T('home').name} ${S.score.home}. You can still correct anything on the next screen.`, 'Go to end of game')
+        .then(ok => { if (ok) { if (!g.info.finished) g.info.finished = nowHm(); save(); go(`#/game/${g.id}/end`); } });
+      return;
+    }
+    ov = { kind: 'seg', slot: n.slot, overtime: !!n.overtime, st: { home: { out: [], in: [] }, vis: { out: [], in: [] } } };
+    // Players who fouled out must come off: pre-select them.
+    for (const side of SIDES) ov.st[side].out = S.court[side].filter(id => fouledOut(g, S, side, id));
+    ov.zoneOf = (side, id) => (S.court[side].includes(id) ? 'out' : 'in');
+    draw();
+  }
+  function openMid(side) {
+    ov = { kind: 'mid', side, st: { [side]: { out: [], in: [] } }, reason: null };
+    ov.st[side].out = S.court[side].filter(id => fouledOut(g, S, side, id));
+    if (ov.st[side].out.length) ov.reason = S.dq[side][ov.st[side].out[0]] ? 'dq' : 'dq';
+    else if (third && third.side === side && S.court[side].includes(third.pid) && halfOf(S.slot) === 1) {
+      ov.st[side].out = [third.pid];
+      ov.reason = 'foul3';
+    }
+    if (!ov.reason && freeSub(g, S, side)) ov.reason = 'free';
+    ov.zoneOf = (s, id) => (S.court[s].includes(id) ? 'out' : 'in');
+    draw();
+  }
+
+  function teamColumn(side, mid) {
+    const t = T(side), st = ov.st[side];
+    const part = participation(g, S, side);
+    const onC = playingRoster(t).filter(p => S.court[side].includes(p.id)).sort(jerseySort);
+    const bench = playingRoster(t).filter(p => !S.court[side].includes(p.id)).sort(jerseySort);
+    const benchOk = new Set(eligibleBench(g, S, side).map(p => p.id));
+    const problem = subProblem(g, S, side, st.out, st.in) || (S.court[side].some(id => fouledOut(g, S, side, id) && !st.out.includes(id)) ? 'A player who fouled out must go out.' : '');
+    const o = st.out.length, i = st.in.length;
+    const pill = !o && !i ? '<span class="pill mut">No changes</span>' : !problem ? `<span class="pill ok">${o} out · ${i} in ✓</span>` : `<span class="pill warn">${esc(problem)}</span>`;
+    let info = '';
+    if (!mid) {
+      // After the planned changes, who still must play / must sit?
+      const after = S.court[side].filter(id => !st.out.includes(id)).concat(st.in);
+      const mustMissing = part.mustPlay.filter(id => !after.includes(id));
+      const mustSitStill = part.mustSit.filter(id => after.includes(id));
+      const reqTxt = bySlotText(part.req.by);
+      if (part.failed.length) info += `<div class="msg bad">Can't be met any more: ${part.failed.map(id => esc(pname(side, id))).join(', ')}. Tell the officials and the site director.</div>`;
+      else if (part.infeasible) info += `<div class="msg bad">Not enough segments left before ${reqTxt} for everyone who still needs one. Tell the coach now.</div>`;
+      if (mustMissing.length) info += `<div class="msg w"><b>Must play this segment:</b> ${mustMissing.map(id => esc(pname(side, id))).join(', ')} — otherwise they can't reach the minimum by ${reqTxt}.</div>`;
+      if (mustSitStill.length) info += `<div class="msg w"><b>Must sit this segment:</b> ${mustSitStill.map(id => esc(pname(side, id))).join(', ')} (everyone sits at least one${part.sitRule.windows.length > 1 ? ' each half' : ''}).</div>`;
+      if (!info) info = part.allMet ? `<div class="msg ok">✓ Every ${esc(t.name)} player has the minimum (${part.n} playing → ${part.req.min} by ${reqTxt}).</div>`
+        : `<div class="msg n">${part.short.length} still need a segment · ${part.slotsLeft} segment${part.slotsLeft === 1 ? '' : 's'} left before ${reqTxt}.</div>`;
+    }
+    return `<div class="steam" style="--tc:${t.color}">
+      ${mid ? '' : `<div class="th"><span class="sw"></span><span class="nm">${esc(t.name)}</span>${pill}</div>`}
+      ${zone('out', 'on the court now — tap who leaves', onC.map(p => chip(side, p, st.out.includes(p.id) ? 'out' : '', chipSub(side, p, part, true))).join(''))}
+      ${zone('in', 'on the bench — tap who goes on', bench.map(p => chip(side, p, st.in.includes(p.id) ? 'in' : '', chipSub(side, p, part, false), !benchOk.has(p.id))).join('') || '<span class="muted">Nobody on the bench.</span>')}
+      ${swapLine(side, st)}${info}</div>`;
+  }
+
+  // Players to pick from: the court first, the bench when asked for.
+  function pickList(side, bench) {
+    const court = S.court[side].map(id => P(side, id)).filter(Boolean).sort(jerseySort);
+    const rest = bench ? playingRoster(T(side)).filter(p => !S.court[side].includes(p.id)).sort(jerseySort) : [];
+    return [...court, ...rest];
+  }
+  const ptsOf = (side, pid) => Object.values(S.pts[side][pid] || {}).flat().reduce((a, b) => a + b, 0);
+
+  function pickSheet() {
+    const foul = ov.v === 'foul';
+    const col = side => {
+      const t = T(side);
+      const chips = pickList(side, ov.bench).map(p => {
+        const f = S.fouls[side][p.id] || 0;
+        const sub = (S.court[side].includes(p.id) ? 'on the court' : 'bench') + (foul ? ` · ${f} foul${f === 1 ? '' : 's'}` : ` · ${ptsOf(side, p.id)} pts`);
+        return `<button class="chip" data-act="pickp" data-side="${side}" data-id="${p.id}" style="--tc:${t.color}"><span class="num">${esc(p.n)}</span><span class="tx"><div class="cn">${esc(p.nm)}</div><div class="cs">${sub}</div></span></button>`;
+      }).join('');
+      return `<div class="pcol" style="--tc:${t.color}"><div class="pch"><span class="sw"></span>${esc(t.name)}</div><div class="pchips">${chips}</div></div>`;
+    };
+    return `<div class="overlay"><div class="sheet" style="width:min(940px,100%)">
+      <div class="shd"><h2>${foul ? 'Who fouled?' : `Who scored? +${ov.v}`}</h2><p>Tap the player.</p></div>
+      <div class="sbody"><div class="pcols">${col('home')}${col('vis')}</div>
+        ${ov.bench ? '' : '<button class="linkish" data-act="pickbench">Show the bench too</button>'}</div>
+      <div class="sfoot"><span class="fmsg"></span><button class="ghost" data-act="close">Cancel</button></div></div></div>`;
+  }
+
+  function playerMenu() {
+    const p = P(ov.side, ov.pid), t = T(ov.side), ft = ftText(S, ov.side, ov.pid);
+    const head = `${esc(t.name)} · ${ptsOf(ov.side, ov.pid)} pts · ${S.fouls[ov.side][ov.pid] || 0} fouls${ft ? ' · FT ' + ft : ''}`;
+    const body = ov.step === 'ft'
+      ? `<p class="fth">Free throw — did it go in?</p><div class="ftrow"><button class="ftbig made" data-act="pft" data-m="1">✓ Made</button><button class="ftbig missed" data-act="pft" data-m="0">✗ Missed</button></div>`
+      : `<div class="pmenu"><button class="act" data-act="pmpts" data-v="2">+2</button>${g.rules.threePoint ? '<button class="act" data-act="pmpts" data-v="3">+3</button>' : ''}
+          <button class="act foul" data-act="pmfoul">+Foul</button><button class="act ft" data-act="pmft">+Free Throw</button></div>`;
+    return `<div class="overlay"><div class="sheet" style="width:min(600px,100%)">
+      <div class="shd"><h2 style="display:flex;align-items:center;gap:10px"><span class="num" style="--tc:${t.color}">${esc(p.n)}</span>${esc(p.nm)}</h2><p>${head}</p></div>
+      <div class="sbody">${body}</div>
+      <div class="sfoot"><span class="fmsg"></span>${ov.step === 'ft' ? '<button class="ghost" data-act="pmback">‹ Back</button>' : ''}<button class="ghost" data-act="close">Cancel</button></div></div></div>`;
+  }
+
+  function shootSheet() {
+    const ev = g.events.find(e => e.id === ov.id);
+    if (!ev) return '';
+    const side = ev.side, t = T(side), st = T(other(side));
+    const f = S.fouls[side][ev.pid] || 0, tf = teamFouls(g, S, side).count, per = g.rules.bonusPer === 'half' ? 'half' : 'quarter';
+    const bonus = tf >= g.rules.bonusAt;
+    return `<div class="overlay"><div class="sheet" style="width:min(640px,100%)">
+      <div class="shd"><h2>Foul on ${esc(pname(side, ev.pid))}</h2><p>Recorded: ${ord(f)} personal · ${esc(t.name)} team foul ${tf} this ${per}.</p></div>
+      <div class="sbody"><p class="fth">Shooting foul — free throws?</p>
+        <div class="ftrow"><button class="ftbig no" data-act="shootno">No</button><button class="ftbig yes" data-act="shootyes">Yes — free throws</button></div>
+        ${bonus ? `<div class="credit">${esc(t.name)} have ${tf} team fouls this ${per}: ${esc(st.name)} shoot 2 on any foul.</div>` : ''}</div></div></div>`;
+  }
+
+  // The free-throw panel: docked above the buttons, the game stays usable. Shooter, number
+  // of shots and each made/missed can be changed while the shots are taken, and later from
+  // the Log.
+  const ftEv = () => (ftId ? g.events.find(e => e.id === ftId && e.type === 'foul' && e.shots) : null);
+  function ftPanel() {
+    const ev = ftEv();
+    if (!ev || readOnly) return '';
+    const side = other(ev.side), st = T(side), sh = ev.shots;
+    const chips = pickList(side, ftBench).map(p => `<button class="fsh ${sh.pid === p.id ? 'on' : ''}" data-act="ftshooter" data-id="${p.id}"><span class="num">${esc(p.n)}</span>${esc(p.nm)}</button>`).join('');
+    let shots = '';
+    for (let i = 0; i < sh.n; i++) {
+      const r = sh.res[i];
+      shots += `<span class="fshot"><b>${i + 1}</b><button class="mk ${r === true ? 'on' : ''}" data-act="ftshot" data-i="${i}" data-m="1">✓ Made</button><button class="ms ${r === false ? 'on' : ''}" data-act="ftshot" data-i="${i}" data-m="0">✗ Missed</button></span>`;
+    }
+    const marked = (sh.res || []).slice(0, sh.n).filter(x => x === true || x === false), made = marked.filter(Boolean).length;
+    const status = !sh.pid ? 'Pick who shoots.' : marked.length < sh.n ? `${made} of ${marked.length} made · ${sh.n - marked.length} to go` : `Done: ${made} of ${sh.n} made.`;
+    return `<div class="ftpanel" style="--tc:${st.color}">
+      <div class="ftph"><b>Free throws</b><span>foul on ${esc(pname(ev.side, ev.pid))} (${esc(T(ev.side).name)})</span><span class="fst ${ftPending(ev) ? '' : 'ok'}">${esc(status)}</span>
+        <button class="linkish" data-act="ftnone">Not a shooting foul</button><button class="primary" data-act="ftdone">Done</button></div>
+      <div class="ftr"><span class="fl">Who shoots<small>${esc(st.name)}</small></span><div class="fshs">${chips}${ftBench ? '' : '<button class="linkish" data-act="ftbench">Bench…</button>'}</div></div>
+      <div class="ftr"><span class="fl">Shots</span><div class="seg3">${[1, 2, 3].map(n => `<button data-act="ftn" data-n="${n}" class="${sh.n === n ? 'on' : ''}">${n}</button>`).join('')}</div><div class="fshots">${shots}</div></div>
+    </div>`;
+  }
+
+  function drawSheet() {
+    if (ov.kind === 'pick') return pickSheet();
+    if (ov.kind === 'pmenu') return playerMenu();
+    if (ov.kind === 'shoot') return shootSheet();
+    if (ov.kind === 'log') {
+      const rows = S.annotated.slice().reverse().map((a, idx) => {
+        const lastOne = idx === 0;
+        const deletable = !['start', 'seg', 'sub'].includes(a.ev.type) || (lastOne && a.ev.type !== 'start');
+        return `<div class="logrow"><span class="when">${a.ev.type === 'start' ? 'Q1 · Seg 1' : esc(slotLabel(a.slot))}</span><span class="what">${esc(describe(a))}</span>
+          ${a.ev.type === 'foul' && !readOnly ? `<button class="del ftb" data-act="logft" data-id="${a.ev.id}">${a.ev.shots ? 'Free throws' : '+ Free throws'}</button>` : ''}
+          ${deletable && !readOnly ? `<button class="del" data-act="logdel" data-id="${a.ev.id}">Delete</button>` : ''}</div>`;
+      }).join('');
+      return `<div class="overlay"><div class="sheet narrow" style="width:min(760px,100%);height:100%">
+        <div class="shd"><h2>Game log</h2><p>Newest first. Delete a wrong entry and everything recalculates. Segment changes and substitutions can only be undone from the top.</p></div>
+        <div class="sbody"><div class="loglist">${rows}</div></div>
+        <div class="sfoot"><button class="primary" data-act="close">Done</button></div></div></div>`;
+    }
+    if (ov.kind === 'seg') {
+      const ok = SIDES.every(s => !subProblem(g, S, s, ov.st[s].out, ov.st[s].in) && !S.court[s].some(id => fouledOut(g, S, s, id) && !ov.st[s].out.includes(id)));
+      const title = ov.overtime ? `${slotLabel(ov.slot)} begins — tied ${S.score.home}–${S.score.vis}`
+        : ov.slot === 5 ? 'Halftime — the 2nd half begins with Q3' : ov.slot % 2 === 1 ? `End of Q${(ov.slot - 1) / 2} — Q${(ov.slot + 1) / 2} begins` : `Q${ov.slot / 2}, segment 2 begins`;
+      return `<div class="overlay"><div class="sheet">
+        <div class="shd"><h2>${esc(title)}</h2>
+          <p>Tap who goes <b>out</b> and who comes <b>in</b>. Everyone else stays on the court. No changes for a team? Leave it and tap Confirm.</p></div>
+        <div class="sbody"><div class="scols">${teamColumn('home')}${teamColumn('vis')}</div></div>
+        <div class="sfoot"><span class="fmsg">${ok ? 'Both teams have a full lineup.' : 'Outs and ins must match for each team.'}</span>
+          <button class="ghost" data-act="close">Cancel</button><button class="primary" data-act="segok" ${ok ? '' : 'disabled'}>Confirm — start ${esc(slotLabel(ov.slot))}</button></div></div></div>`;
+    }
+    // mid-segment
+    const side = ov.side, st = ov.st[side], t = T(side);
+    const half = halfOf(S.slot), free = freeSub(g, S, side);
+    const prob = subProblem(g, S, side, st.out, st.in);
+    const ok = !prob && st.out.length > 0 && ov.reason;
+    const outP = st.out.length === 1 ? P(side, st.out[0]) : null, inP = st.in.length === 1 ? P(side, st.in[0]) : null;
+    const reasons = ['foul3', 'injury', 'tech', 'dq', 'other'];
+    let credit = '';
+    if (ov.reason === 'foul3' && outP) credit = `<div class="credit"><b>#${esc(outP.n)} ${esc(outP.nm)} keeps the credit for ${esc(slotLabel(S.slot))}.</b> ${inP ? `#${esc(inP.n)} ${esc(inP.nm)} plays the rest of the segment — points and fouls count, but this segment is not marked for them.` : ''}</div>`;
+    else if (ov.reason === 'free') credit = `<div class="credit">Free substitution: everyone who plays in this segment is marked for it.</div>`;
+    else if (ov.reason && outP) credit = `<div class="credit">The rulebook doesn't say who gets this segment. It stays with the player who left for now and is <b>flagged for the officials to confirm</b> on the end-of-game screen. Points and fouls count as usual.${ov.reason === 'tech' || ov.reason === 'injury' ? ' The player may come back at the next stoppage.' : ''}</div>`;
+    if (ov.reason === 'foul3' && outP && (S.fouls[side][outP.id] || 0) < 3) credit += `<div class="msg w">#${esc(outP.n)} has ${S.fouls[side][outP.id] || 0} foul${(S.fouls[side][outP.id] || 0) === 1 ? '' : 's'} — the 3rd-foul substitution needs 3.</div>`;
+    return `<div class="overlay"><div class="sheet" style="width:min(1000px,100%)">
+      <div class="shd"><h2>Substitution during ${esc(slotLabel(S.slot))} — ${esc(t.name)}</h2>
+        <p>Tap who goes <b>out</b>, who comes <b>in</b>, and why. Everyone else stays.${free ? ' This team has free substitution.' : half === 1 ? ' In the 1st half, a change between segment horns needs a reason.' : ''}</p></div>
+      <div class="sbody"><div class="scols one">${teamColumn(side, true)}</div>
+        <div class="card" style="margin-top:10px"><h2>Reason</h2><div class="reasons">
+          ${reasons.map(r => `<button data-act="reason" data-r="${r}" class="${ov.reason === r ? 'on' : ''}" ${r === 'foul3' && half === 2 ? 'disabled' : ''}>${esc(REASONS[r])}</button>`).join('')}
+          <button data-act="reason" data-r="free" class="${ov.reason === 'free' ? 'on' : ''}" ${free ? '' : 'disabled'}>${free ? 'Free substitution' : 'Free sub (2nd half) 🔒'}</button></div>
+          ${half === 2 && !free ? `<div class="note" style="margin-top:6px">2nd half: a player with 3 fouls finishes the segment; free substitution unlocks once every ${esc(t.name)} player has the minimum.</div>` : ''}
+          ${credit}</div></div>
+      <div class="sfoot"><span class="fmsg">${prob ? esc(prob) : !st.out.length ? 'Pick who goes out.' : !ov.reason ? 'Pick a reason.' : 'Ready.'}</span>
+        <button class="ghost" data-act="close">Cancel</button><button class="primary" data-act="midok" ${ok ? '' : 'disabled'}>Confirm substitution</button></div></div></div>`;
+  }
+
+  function scoreFor(side, pid, v) {
+    add({ type: 'pts', side, pid, v });
+    if (!S.court[side].includes(pid)) toast(`Note: ${pname(side, pid)} is on the bench.`);
+    last = `Last: +${v} ${pname(side, pid)} (${T(side).name})`;
+    draw();
+  }
+  // The foul is saved at once; the shooting question follows.
+  function foulFor(side, pid) {
+    add({ type: 'foul', side, pid });
+    const id = g.events[g.events.length - 1].id;
+    const f = S.fouls[side][pid], tf = teamFouls(g, S, side);
+    last = `Last: foul ${pname(side, pid)} — ${ord(f)} personal, team ${tf.count}`;
+    third = f === 3 && halfOf(S.slot) === 1 ? { side, pid } : third;
+    if (f >= g.rules.foulOut) toast(`${pname(side, pid)} has ${f} fouls — out of the game. Use ⇄ Sub now.`, 3500);
+    else if (f === 3 && halfOf(S.slot) === 1) toast(`3rd foul: ${pname(side, pid)} may be replaced now (⇄ Sub now).`, 3200);
+    else if (tf.count === g.rules.bonusAt) toast(`${T(side).name}' ${ord(tf.count)} team foul — ${T(other(side)).name} in the bonus (2 shots).`, 3200);
+    ov = { kind: 'shoot', id };
+    draw();
+  }
+  function ftEdit(fn) {
+    const ev = ftEv();
+    if (!ev) { ftId = null; draw(); return; }
+    if (fn(ev.shots) === null) { delete ev.shots; ftId = null; }
+    S = derive(g); save();
+    if (ev.shots) {
+      const r = ev.shots.res.slice(0, ev.shots.n).filter(x => x === true || x === false);
+      last = `Free throws: ${ev.shots.pid ? pname(other(ev.side), ev.shots.pid) : 'shooter not picked'} ${r.filter(Boolean).length} of ${r.length} made`;
+    } else last = `Foul ${pname(ev.side, ev.pid)}: no free throws`;
+    draw();
+  }
+
+  // ------------------------------------------------------------ actions
+  draw();
+  bind(el, {
+    pmenu: b => { if (readOnly) return; ov = { kind: 'pmenu', side: b.dataset.side, pid: b.dataset.id, step: 'menu' }; draw(); },
+    pmpts: b => { const { side, pid } = ov; ov = null; scoreFor(side, pid, +b.dataset.v); },
+    pmfoul: () => { const { side, pid } = ov; ov = null; foulFor(side, pid); },
+    pmft: () => { ov.step = 'ft'; draw(); },
+    pmback: () => { ov.step = 'menu'; draw(); },
+    pft: b => {
+      const { side, pid } = ov, made = b.dataset.m === '1';
+      ov = null; add({ type: 'ft', side, pid, made });
+      last = `Last: free throw ${made ? 'made' : 'missed'}, ${pname(side, pid)}`; draw();
+    },
+    pick: b => { if (readOnly) return; const v = b.dataset.v; ov = { kind: 'pick', v: v === 'foul' ? 'foul' : +v, bench: false }; draw(); },
+    pickbench: () => { ov.bench = true; draw(); },
+    pickp: b => { const side = b.dataset.side, pid = b.dataset.id, v = ov.v; ov = null; if (v === 'foul') foulFor(side, pid); else scoreFor(side, pid, v); },
+    shootno: () => { ov = null; draw(); },
+    shootyes: () => {
+      const ev = g.events.find(e => e.id === ov.id);
+      ov = null;
+      if (ev) { ev.shots = { pid: null, n: 2, res: [] }; S = derive(g); save(); ftId = ev.id; ftBench = false; }
+      draw();
+    },
+    ftshooter: b => ftEdit(sh => { sh.pid = b.dataset.id; }),
+    ftn: b => ftEdit(sh => { sh.n = +b.dataset.n; }),
+    ftshot: b => ftEdit(sh => { const i = +b.dataset.i, m = b.dataset.m === '1'; sh.res[i] = sh.res[i] === m ? null : m; }),
+    ftbench: () => { ftBench = true; draw(); },
+    ftnone: () => ftEdit(() => null),
+    ftdone: () => { ftId = null; draw(); },
+    logft: b => {
+      const ev = g.events.find(e => e.id === b.dataset.id);
+      if (!ev) return;
+      if (!ev.shots) { ev.shots = { pid: null, n: 2, res: [] }; S = derive(g); save(); }
+      ftId = ev.id; ftBench = false; ov = null; draw();
+    },
+    to: async b => {
+      const side = b.dataset.side, kind = b.dataset.kind;
+      const r = await modal({ title: `${kind === 'F' ? 'Full (60 s)' : '30-second'} timeout — ${T(side).name}`,
+        body: `<p class="muted">${periodLabel(periodOf(S.slot))}. The form also asks for the game-clock time; leave it blank if you don't have it.</p><div class="field"><label>Clock time (optional)</label><input name="clock" placeholder="e.g. 2:10" inputmode="decimal" autocomplete="off"></div>`,
+        buttons: [{ label: 'Cancel', value: false }, { label: 'Record timeout', value: true, primary: true }] });
+      if (!r.value) return;
+      add({ type: 'to', side, kind, clock: (r.values.clock || '').trim() });
+      last = `Last: ${kind === 'F' ? 'full' : '30-second'} timeout, ${T(side).name}`; draw();
+    },
+    poss: async () => {
+      if (!S.arrow) {
+        const r = await modal({ title: 'Possession arrow', body: '<p>Which team gets the next alternating possession (usually the team that lost the opening tip)?</p>',
+          buttons: [{ label: 'Cancel', value: false }, { label: T('vis').name, value: 'vis', primary: true }, { label: T('home').name, value: 'home', primary: true }] });
+        if (r.value) { add({ type: 'arrow', side: r.value }); last = `Arrow set to ${T(r.value).name}`; draw(); }
+        return;
+      }
+      const r = await modal({ title: 'Alternating possession', body: `<p>Give the ball to <b>${esc(T(S.arrow).name)}</b>? The arrow then points to ${esc(T(other(S.arrow)).name)}, and it's recorded in the form's possession boxes.</p>`,
+        buttons: [{ label: 'Cancel', value: false }, { label: 'Point the arrow the other way', value: 'flip' }, { label: `Possession to ${T(S.arrow).name}`, value: 'poss', primary: true }] });
+      if (r.value === 'poss') { const s = S.arrow; add({ type: 'poss', side: s }); last = `Possession to ${T(s).name}`; }
+      if (r.value === 'flip') add({ type: 'arrow', side: other(S.arrow) });
+      draw();
+    },
+    next: () => openSeg(),
+    toEnd: () => go(`#/game/${g.id}/end`),
+    mid: b => openMid(b.dataset.side),
+    chip: b => {
+      const side = b.dataset.side, id = b.dataset.id, z = b.dataset.zone, arr = ov.st[side][z];
+      const i = arr.indexOf(id); if (i >= 0) arr.splice(i, 1); else arr.push(id);
+      if (ov.kind === 'mid' && z === 'out' && !ov.reason) {
+        if ((S.fouls[side][id] || 0) >= 3 && halfOf(S.slot) === 1) ov.reason = 'foul3';
+      }
+      draw();
+    },
+    reason: b => { ov.reason = b.dataset.r; draw(); },
+    close: () => { ov = null; draw(); },
+    segok: () => {
+      const lineups = {};
+      for (const s of SIDES) lineups[s] = S.court[s].filter(id => !ov.st[s].out.includes(id)).concat(ov.st[s].in);
+      const label = slotLabel(ov.slot);
+      ov = null; add({ type: 'seg', lineups }); last = `${label} started`; draw();
+    },
+    midok: () => {
+      const side = ov.side, st = ov.st[side];
+      add({ type: 'sub', side, out: [...st.out], in: [...st.in], reason: ov.reason });
+      last = `Sub ${T(side).name}: ${st.out.map(id => pname(side, id)).join(', ')} out`;
+      ov = null; draw();
+    },
+    undo: () => {
+      if (g.events.length <= 1) return;
+      const a = S.annotated[S.annotated.length - 1];
+      g.events.pop(); S = derive(g); save();
+      if (ftId && !ftEv()) ftId = null;
+      last = `Undid: ${describe(a)}`; draw();
+    },
+    log: () => { ov = { kind: 'log' }; draw(); },
+    logdel: async b => {
+      const i = g.events.findIndex(e => e.id === b.dataset.id); if (i < 0) return;
+      const a = S.annotated[i];
+      if (!(await confirmBox('Delete this entry?', describe(a), 'Delete', true))) return;
+      g.events.splice(i, 1); S = derive(g); save();
+      if (ftId && !ftEv()) ftId = null;
+      draw();
+    },
+    more: async () => {
+      const r = await modal({ title: 'Game', body: `<p class="muted">${esc(T('vis').name)} at ${esc(T('home').name)} · ${esc(g.rules.label)}</p>`,
+        buttons: [{ label: 'Home', value: 'home' }, { label: 'Roster / late arrival', value: 'roster' }, { label: 'End the game now', value: 'end', danger: true }, { label: 'Close', value: false, primary: true }] });
+      if (r.value === 'home') go('#/');
+      if (r.value === 'roster') go(`#/game/${g.id}/check`);
+      if (r.value === 'end' && await confirmBox('End the game now?', 'Use this if the game is stopped early. You can still correct the sheet afterwards.', 'End game', true)) {
+        if (!g.info.finished) g.info.finished = nowHm(); save(); go(`#/game/${g.id}/end`);
+      }
+    },
+  });
+}
+
+// ---- js/screens/end.js
+// End of game: check the score against the scoreboard, settle segment credits,
+// fill the form's questions and sign-off names, then finalize (lock) the game.
+
+
+
+
+function renderEnd(el, g, go) {
+  if (g.status === 'setup') return go(`#/game/${g.id}/setup`);
+  let S = derive(g);
+  let tab = 'home';
+  const final = g.status === 'final';
+  const E = g.end;
+  const save = () => { g.summaryScore = { home: S.score.home, vis: S.score.vis }; store.saveGame(g); };
+  const T = s => g.teams[s];
+  const pname = (s, id) => { const p = pById(T(s), id); return p ? `#${p.n} ${p.nm}` : '?'; };
+
+  const draw = () => {
+    const pers = [...new Set([...Object.keys(S.qScore.home), ...Object.keys(S.qScore.vis)].map(Number))];
+    const hasOT = pers.some(p => p > 4) || S.slot > 8;
+    const ot = s => pers.filter(p => p > 4).reduce((a, p) => a + (S.qScore[s][p] || 0), 0);
+    const qrow = s => `<tr><td><span class="sw" style="--tc:${T(s).color};margin-right:8px;vertical-align:-1px"></span><b>${esc(T(s).name)}</b></td>
+      ${[1, 2, 3, 4].map(q => `<td>${S.qScore[s][q] || 0}</td>`).join('')}<td>${hasOT ? ot(s) : '<span class="muted">–</span>'}</td><td class="fin">${S.score[s]}</td></tr>`;
+    const yn = (key, label) => `<div class="yn"><span>${label}</span><div class="seg">
+      <button data-act="yn" data-k="${key}" data-v="1" class="${E[key] === true ? 'on' : ''}" ${final ? 'disabled' : ''}>Yes</button>
+      <button data-act="yn" data-k="${key}" data-v="0" class="${E[key] === false ? 'on' : ''}" ${final ? 'disabled' : ''}>No</button></div></div>`;
+    const t = T(tab), part = participation(g, S, tab, Math.min(S.slot, 8));
+    const segCells = (side, pid) => {
+      const cr = S.credited[side][pid], pl = S.played[side][pid];
+      let h = '';
+      for (let s = 1; s <= 8; s++) {
+        const c = cr && cr.has(s) ? 'c' : pl && pl.has(s) ? 'p' : '';
+        h += `<i class="${c}" data-act="${final || s > S.slot ? '' : 'credit'}" data-side="${side}" data-id="${pid}" data-s="${s}"></i>`; if (s === 4) h += '<b></b>';
+      }
+      return `<div class="segs">${h}</div>`;
+    };
+    const prow = p => {
+      const info = part.players[p.id] || {};
+      const pts = Object.values(S.pts[tab][p.id] || {}).flat().reduce((a, b) => a + b, 0);
+      const okPill = info.metAll && !info.sitFailed ? `<span class="pill ok">✓ ${info.credits}</span>` : info.needs ? `<span class="pill bad">short ${info.needs}</span>` : `<span class="pill bad">didn't sit</span>`;
+      return `<tr><td><span class="num" style="width:32px;height:24px;font-size:12px;--tc:${t.color}">${esc(p.n)}</span></td><td>${esc(p.nm)}${p.guest ? ' <span class="gtag">G</span>' : ''}${info.lateHalf ? ' <span class="pill mut">late</span>' : ''}</td>
+        <td style="font-weight:800">${pts}</td><td class="muted">${ftText(S, tab, p.id) || '–'}</td><td>${S.fouls[tab][p.id] || 0}</td><td>${segCells(tab, p.id)}</td><td>${okPill}</td></tr>`;
+    };
+    const issues = SIDES.flatMap(s => {
+      const pp = participation(g, S, s, Math.min(S.slot, 8));
+      return playingRoster(T(s)).filter(p => { const i = pp.players[p.id]; return !i.metAll || i.sitFailed; })
+        .map(p => { const i = pp.players[p.id]; return `${esc(T(s).name)} ${esc(pname(s, p.id))}: ${i.needs ? `${i.credits} segment${i.credits === 1 ? '' : 's'}, needed ${pp.req.min} by ${bySlotText(pp.req.by)}${pp.req.eachHalf ? ' (1 each half)' : ''}` : 'did not sit a segment'}`; });
+    });
+    const flags = S.flags;
+    const notPlaying = playingRosterNot(t);
+    el.innerHTML = `<div class="hdr"><div class="side"><button class="back" data-act="back">‹ ${final ? 'Home' : 'Back to game'}</button></div>
+      <h1>${final ? 'Final' : 'End of game'}${g.info.gameNo ? ' · Game ' + esc(g.info.gameNo) : ''}</h1>
+      <div class="side r">${final ? '<button class="ghost" data-act="unlock">Unlock to correct</button>' : '<button class="primary" data-act="finalize">Finalize and lock</button>'}</div></div>
+      <div class="body"><div class="grid2">
+        <div class="col">
+          <div class="card"><h2>Score by quarter · ${esc(fmtDate(g.info.date))}</h2>
+            <table class="qt"><tr><th></th><th>1</th><th>2</th><th>3</th><th>4</th><th>OT</th><th>Final</th></tr>${qrow('home')}${qrow('vis')}</table>
+            ${yn('scoreboardOk', '<b>Does the final match the scoreboard?</b>')}
+            ${E.scoreboardOk === false ? '<div class="msg w">Find the difference with the scorer/officials, then fix it in the game log (Back to game → ☰ Log) or add the missing basket.</div>' : ''}</div>
+          <div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="margin:0">Players &amp; participation</h2>
+              <div class="endtabs" style="margin-left:auto">${SIDES.map(s => `<button data-act="tab" data-s="${s}" class="${tab === s ? 'on' : ''}">${esc(T(s).name)}</button>`).join('')}</div></div>
+            <table class="pl"><tr><th>#</th><th>Player</th><th>Pts</th><th title="Free throws made / tried">FT</th><th>Fls</th><th>Segments</th><th>Min ${part.req.min}</th></tr>${playingRoster(t).slice().sort(jerseySort).map(prow).join('')}</table>
+            <div class="note" style="margin-top:6px">${final ? '' : 'Tap a segment box to change its credit if the officials decide differently. '}Striped = played but not credited (e.g. 3rd-foul replacement).</div>
+            <div class="note" style="margin-top:4px"><b>Unable to participate:</b> ${notPlaying.length ? notPlaying.map(p => `#${esc(p.n)} ${esc(p.nm)} — ${esc(p.why || 'no reason given')}`).join('; ') : 'none'}</div></div>
+        </div>
+        <div class="col">
+          <div class="card"><h2>Participation</h2>
+            ${issues.length ? `<div class="msg bad" style="margin-top:0"><b>Not met:</b><br>${issues.join('<br>')}<br>The scorer tells the officials and the site director.</div>` : '<div class="msg ok" style="margin-top:0">✓ Every player on both teams met the participation rule.</div>'}
+            ${flags.length ? `<div class="msg n"><b>For the officials to confirm:</b><br>${flags.map(f => `${esc(slotLabel(f.slot))}, ${esc(T(f.side).name)}: ${f.out.map(id => esc(pname(f.side, id))).join(', ')} out, ${f.in.map(id => esc(pname(f.side, id))).join(', ')} in (${esc(REASONS[f.reason] || f.reason)}). Credit is with the player who left; tap the boxes to change it.`).join('<br>')}</div>` : ''}
+            <div class="field" style="margin-top:10px"><label>Participation issue to report (players and a short explanation)</label><textarea name="issue" ${final ? 'disabled' : ''}>${esc(E.issue)}</textarea></div></div>
+          <div class="card"><h2>Times &amp; officials</h2>
+            <div class="row"><div class="field"><label>Actual start</label><input type="time" name="actualStart" data-g="info" value="${esc(g.info.actualStart)}" ${final ? 'disabled' : ''}></div>
+              <div class="field"><label>Finished</label><input type="time" name="finished" data-g="info" value="${esc(g.info.finished)}" ${final ? 'disabled' : ''}></div></div>
+            <div class="row"><div class="field"><label>Scorer</label><input name="scorer" value="${esc(E.scorer)}" ${final ? 'disabled' : ''} autocomplete="off"></div>
+              <div class="field"><label>Timer</label><input name="timer" value="${esc(E.timer)}" ${final ? 'disabled' : ''} autocomplete="off"></div></div>
+            <div class="row"><div class="field"><label>Referee</label><input name="ref0" value="${esc(E.refs[0])}" ${final ? 'disabled' : ''} autocomplete="off"></div>
+              <div class="field"><label>Referee</label><input name="ref1" value="${esc(E.refs[1])}" ${final ? 'disabled' : ''} autocomplete="off"></div></div></div>
+          <div class="card"><h2>Questions on the form</h2>
+            ${yn('officialsOnTime', 'Were the officials on time?')}${yn('ejected', 'Was anyone ejected?')}${yn('injured', 'Was anyone injured?')}
+            <div class="note" style="margin-top:4px">Explain a “Yes” on the paper form and report it to the CYO office — no details are kept here.</div></div>
+          <div style="display:flex;gap:10px"><button class="ghost" style="flex:1" data-act="print">🖨 Print sheet</button><button class="ghost" style="flex:1" data-act="share">↗ Share summary</button></div>
+          ${final ? '' : '<button class="linkbtn" data-act="backToGame" style="align-self:center">Not over yet? Back to the game</button>'}
+        </div></div></div>`;
+  };
+  const playingRosterNot = t => t.roster.filter(p => p.st === 'n').sort(jerseySort);
+  draw();
+  bind(el, {
+    back: () => go(final ? '#/' : `#/game/${g.id}/live`),
+    backToGame: () => go(`#/game/${g.id}/live`),
+    tab: b => { tab = b.dataset.s; draw(); },
+    yn: b => { E[b.dataset.k] = b.dataset.v === '1'; save(); draw(); },
+    credit: b => {
+      const side = b.dataset.side, pid = b.dataset.id, s = +b.dataset.s;
+      const on = !(S.credited[side][pid] && S.credited[side][pid].has(s));
+      g.events.push({ id: uid(), t: Date.now(), type: 'credit', side, pid, slot: s, on });
+      S = derive(g); save(); draw();
+      toast(`${slotLabel(s)} ${on ? 'credited to' : 'taken off'} ${pname(side, pid)}.`);
+    },
+    input: f => {
+      if (f.dataset.g === 'info') { g.info[f.name] = f.value; save(); return; }
+      if (f.name === 'ref0') E.refs[0] = f.value; else if (f.name === 'ref1') E.refs[1] = f.value; else if (f.name in E) E[f.name] = f.value;
+      save();
+    },
+    finalize: async () => {
+      const missing = [];
+      if (E.scoreboardOk !== true) missing.push('the scoreboard check');
+      if ([E.officialsOnTime, E.ejected, E.injured].some(v => v === null)) missing.push('the form questions');
+      if (missing.length && !(await confirmBox('Finalize anyway?', `Not answered yet: ${missing.join(' and ')}.`, 'Finalize'))) return;
+      if (!g.info.finished) g.info.finished = new Date().toTimeString().slice(0, 5);
+      g.status = 'final'; save();
+      const s = store.settings(); if (E.scorer && !s.scorer) { s.scorer = E.scorer; store.saveSettings(s); }
+      toast('Game finalized and saved to season history.');
+      renderEnd(el, g, go);
+    },
+    unlock: async () => {
+      if (await confirmBox('Unlock this game?', 'It goes back to “in progress” so you can correct it. Finalize again when done.', 'Unlock')) { g.status = 'live'; save(); renderEnd(el, g, go); }
+    },
+    print: () => go(`#/game/${g.id}/print`),
+    share: () => shareText(`${T('vis').name} at ${T('home').name}`, summaryText(g, S)),
+  });
+}
+
+// ---- js/app.js
+// App shell: routing, the home screen, saved teams and settings.
+
+
+
+
+
+
+
+
+
+const VERSION = '1.2.0';
+const app = document.getElementById('app');
+
+function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
+
+function screen() {
+  app.innerHTML = '';
+  const el = document.createElement('div'); el.className = 'scr';
+  app.appendChild(el); return el;
+}
+
+function route() {
+  document.querySelectorAll('.overlay').forEach(o => o.remove());
+  const h = location.hash || '#/';
+  let m;
+  if (h === '#/' || h === '#') return renderHome(screen());
+  if (h === '#/teams') return renderTeams(screen());
+  if ((m = h.match(/^#\/team\/([^/]+)$/))) return renderTeam(screen(), m[1]);
+  if (h === '#/settings') return renderSettings(screen());
+  if ((m = h.match(/^#\/game\/([^/]+)\/(setup|check|live|end|print)$/))) {
+    const game = store.game(m[1]);
+    if (!game) return go('#/');
+    const el = screen();
+    const view = m[2];
+    if (view === 'setup') return renderSetup(el, game, go);
+    if (view === 'check') return renderCheck(el, game, go);
+    if (view === 'live') return renderLive(el, game, go);
+    if (view === 'end') return renderEnd(el, game, go);
+    if (view === 'print') return renderPrint(el, game, go);
+  }
+  go('#/');
+}
+
+// ---------------------------------------------------------------- home
+function renderHome(el) {
+  const idx = store.gameIndex().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.updated - a.updated);
+  const live = idx.filter(g => g.status !== 'final'), done = idx.filter(g => g.status === 'final');
+  const teams = store.teams();
+  const last = store.lastBackup();
+  const stale = done.length && (!last || Date.now() - last > 7 * 864e5);
+  const item = g => `<button class="gitem" data-act="open" data-id="${g.id}">
+      <div class="t"><b>${esc(g.vis)} at ${esc(g.home)}</b><span class="muted">${esc(fmtDate(g.date))}${g.gameNo ? ' · Game ' + esc(g.gameNo) : ''} · ${g.grade}th grade</span></div>
+      ${g.score ? `<span class="sc">${g.score.vis}–${g.score.home}</span>` : ''}
+      <span class="pill ${g.status === 'final' ? 'ok' : g.status === 'live' ? 'warn' : 'mut'}">${g.status === 'final' ? 'Final' : g.status === 'live' ? 'In progress' : 'Setting up'}</span></button>`;
+  el.innerHTML = `<div class="body">
+    <div class="home-top"><h1>🏀 Score Sheet</h1><span class="muted">${DEMO ? '<span class="pill warn">DEMO — made-up teams</span> ' : ''}CYO basketball · v${VERSION}</span></div>
+    <div class="tiles">
+      <button class="tile main" data-act="newGame"><b>＋ New game</b><span>Pick the grade and both teams, check players in, tip off.</span></button>
+      <button class="tile" data-act="teams"><b>Teams</b><span>${teams.length ? `${teams.length} saved team${teams.length === 1 ? '' : 's'}` : 'Save your team and opponents'}</span></button>
+      <button class="tile" data-act="settings"><b>Settings &amp; backup</b><span>${last ? 'Last backup ' + new Date(last).toLocaleDateString() : 'Not backed up yet'}</span></button>
+    </div>
+    ${stale ? `<div class="msg w" style="margin:0 0 14px">Your season is only on this iPad. <button class="linkbtn" data-act="settings">Back it up</button> so a lost or reset iPad doesn't lose it.</div>` : ''}
+    ${live.length ? `<div class="card" style="margin-bottom:14px"><h2>In progress</h2><div class="glist">${live.map(item).join('')}</div></div>` : ''}
+    <div class="card"><h2>Season history</h2>${done.length ? `<div class="glist">${done.map(item).join('')}</div>` : '<div class="empty">Finished games appear here.</div>'}</div>
+  </div>`;
+  bind(el, {
+    newGame: () => newGame(),
+    teams: () => go('#/teams'),
+    settings: () => go('#/settings'),
+    open: b => {
+      const g = store.game(b.dataset.id); if (!g) return;
+      go(`#/game/${g.id}/${g.status === 'final' ? 'end' : g.status === 'live' ? 'live' : 'setup'}`);
+    },
+  });
+}
+
+function newGame() {
+  const s = store.settings();
+  const teams = store.teams();
+  const grade = teams[0]?.grade || 6;
+  const g = {
+    id: uid(), v: 1, status: 'setup', created: Date.now(),
+    info: { date: todayIso(), time: '', gameNo: '', location: s.location, conference: s.conference, gender: teams[0]?.gender || 'B', actualStart: '', finished: '' },
+    rules: presetFor(grade, s.bonusPer),
+    teams: { home: emptySide(), vis: emptySide() },
+    events: [],
+    end: { scoreboardOk: null, officialsOnTime: null, ejected: null, injured: null, scorer: s.scorer, timer: s.timer, refs: ['', ''], issue: '', },
+  };
+  store.saveGame(g);
+  go(`#/game/${g.id}/setup`);
+}
+const emptySide = () => ({ teamId: null, name: '', color: '#64748b', coach: '', uniform: '', roster: [] });
+
+// ---------------------------------------------------------------- teams
+function renderTeams(el) {
+  const teams = store.teams().sort((a, b) => a.name.localeCompare(b.name));
+  el.innerHTML = `<div class="hdr"><div class="side"><button class="back" data-act="home">‹ Home</button></div><h1>Teams</h1>
+    <div class="side r"><button class="primary" data-act="add">＋ New team</button></div></div>
+    <div class="body"><div class="card" style="max-width:760px;margin:0 auto">
+      ${teams.length ? `<div class="tlist">${teams.map(t => `<button data-act="edit" data-id="${t.id}" style="--tc:${t.color}">
+        <span style="display:flex;align-items:center;gap:10px"><span class="sw"></span>${esc(t.name)} · ${t.grade}th ${t.gender === 'G' ? 'Girls' : 'Boys'}</span>
+        <span class="muted" style="font-size:13px">${t.players.length} player${t.players.length === 1 ? '' : 's'} ›</span></button>`).join('')}</div>`
+        : '<div class="empty">No saved teams yet. Add your own team first, then opponents as you meet them (you can also add an opponent when setting up a game).</div>'}
+    </div></div>`;
+  bind(el, {
+    home: () => go('#/'),
+    add: () => { const t = newTeam(); store.saveTeam(t); go(`#/team/${t.id}`); },
+    edit: b => go(`#/team/${b.dataset.id}`),
+  });
+}
+function newTeam(name = '', grade = 6, gender = 'B') {
+  const used = new Set(store.teams().map(t => t.color));
+  return { id: uid(), name, grade, gender, color: COLORS.find(c => !used.has(c)) || COLORS[0], coach: '', uniform: '', players: [] };
+}
+
+function renderTeam(el, id) {
+  const t = store.team(id);
+  if (!t) return go('#/teams');
+  const draw = () => {
+    const counts = {}; t.players.forEach(p => { const n = String(p.n).trim(); if (n) counts[n] = (counts[n] || 0) + 1; });
+    const odd = t.players.filter(p => p.n && !LEGAL_NUMBERS.includes(String(p.n).trim())).map(p => p.n);
+    el.innerHTML = `<div class="hdr"><div class="side"><button class="back" data-act="back">‹ Teams</button></div><h1>${esc(t.name || 'New team')}</h1>
+      <div class="side r"><button class="danger" data-act="del">Delete</button></div></div>
+      <div class="body"><div class="grid2">
+        <div class="col"><div class="card"><h2>Team</h2>
+          <div class="row"><div class="field"><label>Team name</label><input name="name" value="${esc(t.name)}" placeholder="e.g. St. Mary Blue" autocomplete="off"></div></div>
+          <div class="row"><div class="field"><label>Grade</label><div class="seg">${[5, 6, 7, 8].map(g => `<button data-act="grade" data-v="${g}" class="${t.grade === g ? 'on' : ''}">${g}th</button>`).join('')}</div></div>
+            <div class="field" style="flex:.8"><label>Boys / Girls</label><div class="seg"><button data-act="gender" data-v="B" class="${t.gender !== 'G' ? 'on' : ''}">Boys</button><button data-act="gender" data-v="G" class="${t.gender === 'G' ? 'on' : ''}">Girls</button></div></div></div>
+          <div class="row"><div class="field"><label>Coach</label><input name="coach" value="${esc(t.coach)}" autocomplete="off"></div>
+            <div class="field" style="flex:.7"><label>Uniform color</label><input name="uniform" value="${esc(t.uniform)}" autocomplete="off"></div></div>
+          <div class="field"><label>Color on screen</label><div class="swatches">${COLORS.map(c => `<button data-act="color" data-v="${c}" style="background:${c}" class="${t.color === c ? 'on' : ''}" aria-label="color"></button>`).join('')}</div></div>
+        </div></div>
+        <div class="col"><div class="card"><h2>Roster · ${t.players.length} player${t.players.length === 1 ? '' : 's'}</h2>
+          <div class="prow muted" style="font-size:12px;font-weight:600;margin-bottom:4px"><span>Number</span><span>Name</span><span></span></div>
+          ${t.players.map((p, i) => `<div class="prow"><input name="pn" data-i="${i}" value="${esc(p.n)}" inputmode="numeric" class="${counts[String(p.n).trim()] > 1 ? 'err' : ''}" autocomplete="off">
+            <input name="pnm" data-i="${i}" value="${esc(p.nm)}" placeholder="First and last name" autocomplete="off"><button class="xbtn" data-act="rm" data-i="${i}">✕</button></div>`).join('')}
+          <button class="ghost" data-act="addp" style="margin-top:6px">＋ Add player</button>
+          ${Object.values(counts).some(c => c > 1) ? '<div class="msg bad">Two players share a number. Numbers must be different (0 and 00 count as different).</div>' : ''}
+          ${odd.length ? `<div class="msg w">Not a standard uniform number: ${odd.map(esc).join(', ')}. Allowed: 0–5, 10–15, 20–25, 30–35, 40–45, 50–55 and 00.</div>` : ''}
+          <div class="note" style="margin-top:8px">Guests are added at check-in, not here.</div>
+        </div></div>
+      </div></div>`;
+  };
+  const save = () => store.saveTeam(t);
+  draw();
+  bind(el, {
+    back: () => { t.players.sort(jerseySort); t.players = t.players.filter(p => String(p.n).trim() || p.nm.trim()); save(); go('#/teams'); },
+    del: async () => { if (await confirmBox('Delete this team?', `${t.name || 'This team'} and its roster will be removed. Games already played keep their own copy.`, 'Delete', true)) { store.deleteTeam(t.id); go('#/teams'); } },
+    grade: b => { t.grade = +b.dataset.v; save(); draw(); },
+    gender: b => { t.gender = b.dataset.v; save(); draw(); },
+    color: b => { t.color = b.dataset.v; save(); draw(); },
+    addp: () => { t.players.push({ id: uid(), n: '', nm: '' }); save(); draw(); const ins = el.querySelectorAll('input[name=pn]'); ins[ins.length - 1]?.focus(); },
+    rm: b => { t.players.splice(+b.dataset.i, 1); save(); draw(); },
+    input: f => {
+      if (['name', 'coach', 'uniform'].includes(f.name)) { t[f.name] = f.value; save(); if (f.name === 'name') $('.hdr h1', el).textContent = f.value || 'New team'; }
+      if (f.name === 'pn') { t.players[+f.dataset.i].n = f.value.trim(); save(); }
+      if (f.name === 'pnm') { t.players[+f.dataset.i].nm = f.value; save(); }
+    },
+    change: f => { if (f.name === 'pn') draw(); },
+  });
+}
+
+// ---------------------------------------------------------------- settings
+function renderSettings(el) {
+  const s = store.settings();
+  const last = store.lastBackup();
+  const games = store.gameIndex().length, teams = store.teams().length;
+  el.innerHTML = `<div class="hdr"><div class="side"><button class="back" data-act="home">‹ Home</button></div><h1>Settings &amp; backup</h1><div class="side r"></div></div>
+    <div class="body"><div class="grid2">
+      <div class="col"><div class="card"><h2>Defaults for new games</h2>
+        <div class="row"><div class="field"><label>Scorer (you)</label><input name="scorer" value="${esc(s.scorer)}" autocomplete="off"></div>
+          <div class="field"><label>Timer</label><input name="timer" value="${esc(s.timer)}" autocomplete="off"></div></div>
+        <div class="row"><div class="field"><label>Location</label><input name="location" value="${esc(s.location)}" autocomplete="off"></div>
+          <div class="field" style="flex:.6"><label>Conference</label><input name="conference" value="${esc(s.conference)}" autocomplete="off"></div></div>
+        <div class="field"><label>Team-foul bonus counts per</label><div class="seg">
+          <button data-act="bonus" data-v="quarter" class="${s.bonusPer !== 'half' ? 'on' : ''}">Quarter (national rule)</button>
+          <button data-act="bonus" data-v="half" class="${s.bonusPer === 'half' ? 'on' : ''}">Half (as on the paper form)</button></div></div>
+        <div class="note" style="margin-top:8px">The CYO rulebook doesn't change the national high-school rule, which resets team fouls each quarter and gives two shots from the 5th. The paper form still tallies them by half; the printout does that either way.</div>
+      </div></div>
+      <div class="col"><div class="card"><h2>Backup</h2>
+        <p class="note" style="margin-top:0">Everything is kept on this iPad only: ${teams} team${teams === 1 ? '' : 's'}, ${games} game${games === 1 ? '' : 's'}. A backup is one file you can save to Files or iCloud Drive, or email to yourself.</p>
+        <div class="row"><button class="primary" data-act="backup">Back up everything</button><button class="ghost" data-act="restorePick">Restore from a backup…</button></div>
+        <input type="file" accept=".json,application/json" id="restoreFile" style="display:none">
+        <div class="note">${last ? 'Last backup: ' + new Date(last).toLocaleString() : 'Not backed up yet.'}</div>
+        <div class="note" id="persist"></div>
+      </div>
+      <div class="card"><h2>About</h2><div class="note">Score Sheet v${VERSION}. Rules from the Cleveland CYO 2026–27 grade-school basketball rulebook (grades 5–8). Keep the paper sheet official until the league approves the app.</div></div></div>
+    </div></div>`;
+  const save = () => store.saveSettings(s);
+  if (navigator.storage?.persisted) navigator.storage.persisted().then(p => { const n = $('#persist', el); if (n) n.textContent = p ? 'This iPad will keep the data (storage is persistent).' : 'Tip: add this app to the Home Screen so the iPad keeps its data.'; });
+  bind(el, {
+    home: () => go('#/'),
+    bonus: b => { s.bonusPer = b.dataset.v; save(); renderSettings(el); },
+    input: f => { if (f.name in s) { s[f.name] = f.value; save(); } },
+    backup: async () => {
+      const data = store.backupData();
+      const r = await shareFile(`score-sheet-backup-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(data, null, 1));
+      if (r !== 'cancelled' && r !== 'failed') { store.markBackedUp(); toast('Backup made.'); renderSettings(el); }
+    },
+    restorePick: () => $('#restoreFile', el).click(),
+    change: async f => {
+      if (f.id !== 'restoreFile' || !f.files[0]) return;
+      try {
+        const data = JSON.parse(await f.files[0].text());
+        const ok = await confirmBox('Replace everything with this backup?', `The backup from ${data.exported ? new Date(data.exported).toLocaleString() : 'an unknown date'} has ${data.teams?.length || 0} teams and ${data.games?.length || 0} games. What is on this iPad now will be replaced.`, 'Replace', true);
+        if (!ok) return;
+        store.restore(data); toast('Restored.'); go('#/');
+      } catch (e) { modal({ title: 'Could not restore', body: `<p>${esc(e.message)}</p>` }); }
+    },
+  });
+}
+
+// ---------------------------------------------------------------- start
+// The demo page talks to the app through this (same origin, inside an iframe).
+window.scoreSheet = { go, store, resetDemo: () => { store.resetDemo(); seedDemo(store); store.markSeeded(); go('#/'); } };
+window.addEventListener('hashchange', route);
+if (DEMO) {
+  if (!store.isSeeded()) { seedDemo(store); store.markSeeded(); }
+  // The guided tour (demo page around this frame) drives the app with messages:
+  // {ss:'reset'}, {ss:'go', hash}, {ss:'steps', steps:[{click:'selector'} | {wait:ms}]}.
+  window.addEventListener('message', async e => {
+    const m = e.data;
+    if (!m || typeof m !== 'object' || !m.ss) return;
+    if (m.ss === 'ping') e.source && e.source.postMessage({ ss: 'ready' }, '*');
+    if (m.ss === 'reset') window.scoreSheet.resetDemo();
+    if (m.ss === 'go' && typeof m.hash === 'string' && m.hash.startsWith('#/')) {
+      document.querySelectorAll('.overlay').forEach(x => x.remove());
+      go(m.hash);
+    }
+    if (m.ss === 'steps' && Array.isArray(m.steps)) {
+      for (const s of m.steps) {
+        await new Promise(r => setTimeout(r, s.wait || 120));
+        if (s.click) document.querySelector(s.click)?.click();
+      }
+    }
+  });
+  if (parent !== window) parent.postMessage({ ss: 'ready' }, '*');
+  document.title = 'Score Sheet — demo';
+} else {
+  askPersistent();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:' && !location.search.includes('nosw')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+}
+route();
+
+})();
+</script>
+</body>
+</html>

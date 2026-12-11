@@ -1,5 +1,7 @@
-// Builds the shareable demo: dist/demo/app.html (the whole app in one file, demo mode on)
-// beside dist/demo/index.html (the guided tour, copied from demo/tour.html).
+// Builds the shareable demo into tour/: app.html (the whole app in one file, demo mode on)
+// beside index.html (the guided tour, copied from demo/tour.html). tour/ is committed, so
+// GitHub Pages serves it at /score-sheet/tour/; the same two files are what the claude.ai
+// demo page publishes.
 // One file because the demo is hosted inside a sandboxed frame, where ES module
 // imports from the same server can be refused. Usage: node scripts/build-demo.mjs
 import fs from 'node:fs';
@@ -45,8 +47,8 @@ const html = `<!DOCTYPE html>
 </body>
 </html>
 `;
-const out = path.join(root, 'dist', 'demo');
+const out = path.join(root, 'tour');
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'app.html'), html);
 fs.copyFileSync(path.join(root, 'demo', 'tour.html'), path.join(out, 'index.html'));
-console.log(`dist/demo/app.html ${(html.length / 1024).toFixed(0)} KB, ${seen.size} top-level names, no clashes`);
+console.log(`tour/app.html ${(html.length / 1024).toFixed(0)} KB, ${seen.size} top-level names, no clashes`);
