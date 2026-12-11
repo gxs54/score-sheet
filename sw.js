@@ -1,7 +1,7 @@
 // Offline support: the whole app is cached on first visit, so it opens in a gym with no
 // Wi-Fi. Bump VERSION on every release; the new files are fetched in the background and
 // used from the next launch. Game data is not here — it lives in localStorage.
-const VERSION = 'score-sheet-v1.2.1';
+const VERSION = 'score-sheet-v1.2.2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'js/app.js', 'js/ui.js', 'js/store.js', 'js/rules.js', 'js/engine.js', 'js/print.js', 'js/demo.js',
@@ -20,7 +20,14 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const req = e.request;
-  if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
+  const url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== location.origin) return;
+  // Page loads other than the app itself (the tour at tour/, and tour without its slash,
+  // which GitHub redirects) go straight to the network. Answering them here handed the
+  // browser a redirected page, which it refuses: "…/tour" showed an error page wherever
+  // the app was installed.
+  const root = new URL('./', location.href).pathname;
+  if (req.mode === 'navigate' && url.pathname !== root && url.pathname !== root + 'index.html') return;
   e.respondWith(caches.open(VERSION).then(async cache => {
     const hit = await cache.match(req, { ignoreSearch: true });
     // Background refresh asks the server each time (a cheap 304 when nothing changed).
