@@ -1,0 +1,10 @@
+{
+  "name": "score-sheet",
+  "private": true,
+  "type": "module",
+  "description": "iPad score sheet for CYO youth basketball (offline web app)",
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "serve": "node scripts/serve.mjs"
+  }
+}

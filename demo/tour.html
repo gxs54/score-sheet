@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score Sheet demo</title>
+<meta name="claude:search" content="A guided tour of an iPad score-sheet app for youth basketball. The working app sits in an iPad frame beside a step-by-step card covering check-in, scoring, substitutions by segment, participation minimums, the end-of-game check and the printed score sheet. Made-up teams; the viewer can play a whole game.">
+<style>
+/* VOICE  coach to coach: plain, practical, a little proud of it
+   IDEA   the scorer's table: an iPad lying on the gym floor, a tour card beside it
+   PICTURE the live app itself, large, in a dark iPad bezel
+   COLOUR maple hardwood ground, ink brown-black, CYO blue accent; night = a dim gym
+   TYPE   Barlow Condensed for titles (gym lettering), Barlow for text */
+:root{color-scheme:light dark;--bg:light-dark(#e8cfa3,#1c1610);--bg2:light-dark(#dfc08c,#251d15);--ink:light-dark(#21170c,#f3e8d6);--mut:light-dark(#5d4a33,#b9a68c);--card:light-dark(#fffaf1,#2c241b);--line:light-dark(#d6bd94,#3f3326);--acc:light-dark(#1d4ed8,#7aa2ff);--accink:#fff}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+  background:repeating-linear-gradient(90deg,var(--bg) 0 118px,var(--bg2) 118px 120px),var(--bg)}
+header{padding:22px max(4vw,16px) 6px;display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+h1{font:700 clamp(32px,4.4vw,46px)/1.05 'Barlow Condensed',Barlow,sans-serif;margin:0;text-wrap:balance}
+header p{margin:0;color:var(--mut);max-width:80ch}
+main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;padding:14px max(4vw,16px) 28px;align-items:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 10px 30px rgba(40,25,5,.16);position:sticky;top:14px}
+.count{font-size:13px;color:var(--mut);font-weight:600}
+.card h2{font:700 30px/1.05 'Barlow Condensed',Barlow,sans-serif;margin:4px 0 10px;text-wrap:balance}
+.card .txt p{margin:0 0 10px}
+.card .txt b{font-weight:700}
+.try{background:light-dark(#eef3ff,#1e2a4a);border-radius:10px;padding:10px 12px;font-size:15px;margin:4px 0 12px}
+.dots{display:flex;gap:6px;margin:14px 0 14px;flex-wrap:wrap}
+.dots button{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--mut);font:600 13px Barlow,sans-serif;cursor:pointer;padding:0}
+.dots button.on{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 16px Barlow,sans-serif;cursor:pointer}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accink)}
+.btn.show{border-color:var(--acc);color:var(--acc)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:focus-visible,.dots button:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.foot{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mut);display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.foot button{background:none;border:0;color:var(--acc);font:600 13px Barlow,sans-serif;cursor:pointer;padding:6px 0;min-height:32px}
+.ipad{max-width:calc((100vh - 195px) * 1.439 + 32px);background:#0b0b0d;border-radius:34px;padding:16px;box-shadow:0 30px 60px rgba(30,18,4,.35),inset 0 0 0 2px #2a2a30}
+.stage{position:relative;aspect-ratio:1180/820;border-radius:18px;overflow:hidden;background:#f1f5f9}
+.stage iframe{position:absolute;left:0;top:0;width:1180px;height:820px;border:0;transform-origin:0 0}
+.note{font-size:13px;color:var(--mut);margin:10px 4px 0}
+.phone{display:none;font-weight:600;color:var(--ink)}
+@media(max-width:600px){.phone{display:block}}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}.ipad{max-width:none}.card{position:static;order:2}.ipad{order:1;padding:9px;border-radius:22px}.stage{border-radius:12px}}
+@media(prefers-reduced-motion:no-preference){.card .txt{animation:in .25s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600;700&family=Barlow+Condensed:wght@700&display=swap">
+</head>
+<body>
+<header>
+  <h1>Score Sheet: a quick tour</h1>
+  <p>An iPad app for the CYO scorer's table. It follows the 2026–27 rules for 5th to 8th grade, tracks segments and minimums for both teams, and prints the league's score sheet.</p>
+</header>
+<main>
+  <section class="card" aria-live="polite">
+    <div class="count" id="count"></div>
+    <h2 id="title"></h2>
+    <div class="txt" id="txt"></div>
+    <div class="row" id="acts"></div>
+    <div class="dots" id="dots" aria-label="Tour steps"></div>
+    <div class="row">
+      <button class="btn" id="back">‹ Back</button>
+      <button class="btn pri" id="next">Next ›</button>
+    </div>
+    <div class="foot"><span>Made-up teams. Nothing leaves this page.</span><button id="reset">Start the demo over</button></div>
+  </section>
+  <div>
+    <div class="ipad"><div class="stage" id="stage"><iframe id="app" src="app.html" title="Score Sheet app (demo)"></iframe></div></div>
+    <p class="note phone">Best on an iPad or a computer. On a phone, turn it sideways and pinch to zoom.</p>
+    <p class="note">This is the real app, not a picture: tap anything. On the iPad it runs full screen from the Home Screen and works without Wi-Fi.</p>
+  </div>
+</main>
+<script>
+{
+  const LEO = '[data-act=sel][data-id="demo-hawks-5"]', MARCUS = '[data-act=sel][data-id="demo-hawks-10"]';
+  const STEPS = [
+    { t: 'Home', go: '#/', reset: true,
+      x: `<p>Everything lives on the iPad: start a game, keep your saved teams, and look back at the season's games.</p><p>The demo has three made-up 6th-grade teams, one finished game and one in progress.</p>` },
+    { t: 'Check-in before tip-off', go: '#/game/demo-new/check',
+      x: `<p>Tap a status to cycle <b>Playing</b> → <b>Here, not playing</b> → <b>Not here</b>, and tap <b>S</b> to pick starters.</p><p>The line under each team says what every player needs for this game, worked out from the grade and how many are playing. Guests and non-legal uniform numbers are flagged here, before the game starts.</p>` },
+    { t: 'The game screen', go: '#/game/demo-live/live', reset: true,
+      x: `<p>Q2, segment 1, Hawks up 17–13. Each row shows the segments a player has played (green), fouls and points.</p><p>A yellow <b>needs 1</b> means that player still owes a segment before the end of Q3. Team fouls with the bonus, timeouts left and the possession arrow are in the scoreboard.</p>` },
+    { t: 'Scoring and fouls', go: '#/game/demo-live/live', steps: [{ click: MARCUS }],
+      x: `<p>Tap a player, then <b>+1</b>, <b>+2</b>, <b>+3</b> or <b>Foul</b>. <b>Undo</b> takes back the last entry, and <b>Log</b> shows the whole game.</p>`,
+      try: 'Marcus is picked. Tap +2 on the iPad.', show: [{ click: '[data-act=pts][data-v="2"]' }] },
+    { t: 'A 3rd foul in the 1st half', go: '#/game/demo-live/live', steps: [{ click: LEO }, { click: '[data-act=mid][data-side=home]' }],
+      x: `<p>Leo has just picked up his 3rd foul. Tap who comes in for him and confirm.</p><p>He keeps the credit for the segment; his replacement plays the rest of it but isn't marked, as the rulebook says. Injuries, technicals and disqualifications work the same way, with their own rule.</p>` },
+    { t: 'At the horn', go: '#/game/demo-live/live', steps: [{ click: '[data-act=next]' }],
+      x: `<p>At every segment change, tap who goes <b>out</b> and who comes <b>in</b>. Everyone else stays on the court.</p><p>Players who still owe a segment are marked, and the app warns you while there is still time. If a minimum can't be met any more, it says so: tell the officials and the site director.</p>` },
+    { t: 'End of game', go: '#/game/demo-final/end',
+      x: `<p>The final check: score by quarter, every player's segments and minimum for both teams, times, scorer, timer and referees, and the form's yes/no questions.</p><p>If the officials decide a segment differently, tap its box to change the credit. Then <b>Finalize</b> locks the game.</p>` },
+    { t: 'The printed score sheet', go: '#/game/demo-final/print',
+      x: `<p>The app fills in the league's own score sheet: running score, segments, fouls, timeouts and the score by quarters, in blue.</p><p>On the iPad, <b>Print</b> sends it to a printer or saves it as a PDF, on Letter or 11 × 17 paper.</p>` },
+    { t: 'Your turn', go: '#/', reset: true,
+      x: `<p>Everything works: start a new game, edit a team, play a whole game to the end.</p><p><b>Start the demo over</b> (below) puts the sample games back.</p>` },
+  ];
+  const $ = id => document.getElementById(id), frame = $('app');
+  let i = 0, ready = false;
+  const send = m => frame.contentWindow && frame.contentWindow.postMessage(m, '*');
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  function apply() {
+    const s = STEPS[i];
+    if (!ready) return;
+    if (s.reset) send({ ss: 'reset' });
+    send({ ss: 'go', hash: s.go });
+    if (s.steps) send({ ss: 'steps', steps: [{ wait: 250 }, ...s.steps] });
+  }
+  function show(n) {
+    i = Math.max(0, Math.min(STEPS.length - 1, n));
+    const s = STEPS[i];
+    $('count').textContent = `Step ${i + 1} of ${STEPS.length}`;
+    $('title').textContent = s.t;
+    $('txt').innerHTML = s.x + (s.try ? `<div class="try">${esc(s.try)}</div>` : '');
+    $('acts').innerHTML = s.show ? '<button class="btn show" id="showme">Show me</button>' : '';
+    if (s.show) $('showme').onclick = () => send({ ss: 'steps', steps: s.show });
+    $('dots').innerHTML = STEPS.map((x, k) => `<button class="${k === i ? 'on' : ''}" data-k="${k}" aria-label="Step ${k + 1}: ${esc(x.t)}">${k + 1}</button>`).join('');
+    $('back').disabled = i === 0;
+    $('next').textContent = i === STEPS.length - 1 ? 'Back to the start' : 'Next ›';
+    apply();
+  }
+  $('dots').onclick = e => { const b = e.target.closest('button'); if (b) show(+b.dataset.k); };
+  $('back').onclick = () => show(i - 1);
+  $('next').onclick = () => show(i === STEPS.length - 1 ? 0 : i + 1);
+  $('reset').onclick = () => { send({ ss: 'reset' }); show(0); };
+  document.addEventListener('keydown', e => {
+    if (e.target.closest && e.target.closest('input,textarea,select')) return;
+    if (e.key === 'ArrowRight') show(i + 1);
+    if (e.key === 'ArrowLeft') show(i - 1);
+  });
+  const fit = () => { frame.style.transform = `scale(${$('stage').clientWidth / 1180})`; };
+  const ro = new ResizeObserver(fit); ro.observe($('stage'));
+  // The app says ready when it starts; ask too, in case it started before this script ran.
+  addEventListener('message', e => { if (e.source === frame.contentWindow && e.data && e.data.ss === 'ready' && !ready) { ready = true; apply(); } });
+  frame.addEventListener('load', () => send({ ss: 'ping' }));
+  send({ ss: 'ping' });
+  show(0);
+}
+</script>
+</body>
+</html>

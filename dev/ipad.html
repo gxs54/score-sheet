@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<!-- Dev only: shows the app at iPad sizes in a desktop browser. ?w=1180&h=820&path=... -->
+<html><head><meta charset="utf-8"><title>iPad preview</title>
+<style>body{margin:0;background:#1e293b;display:flex;justify-content:center;align-items:flex-start;height:100vh;overflow:hidden}
+#wrap{transform-origin:top center;margin-top:8px}
+iframe{border:12px solid #05070b;border-radius:28px;background:#fff;display:block}</style></head>
+<body><div id="wrap"><iframe id="f"></iframe></div>
+<script>
+const q = new URLSearchParams(location.search);
+const w = +q.get('w') || 1180, h = +q.get('h') || 820;
+const f = document.getElementById('f');
+f.width = w; f.height = h; f.src = '../' + (q.get('path') || '?nosw');
+const fit = () => { const s = Math.min((innerWidth - 20) / (w + 24), (innerHeight - 16) / (h + 24), 1); document.getElementById('wrap').style.transform = `scale(${s})`; };
+fit(); addEventListener('resize', fit);
+</script></body></html>
