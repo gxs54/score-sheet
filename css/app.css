@@ -278,3 +278,21 @@ table.pl .segs i{cursor:pointer}
   .pwrap{overflow:visible;background:#fff;padding:0;display:block}
   #paper{box-shadow:none}
 }
+
+/* Foul sheet: shooting foul?, how many shots, who shoots, each shot made or missed */
+.ftrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ftbig{min-height:64px;border-radius:14px;border:2px solid #e2e8f0;background:#fff;font-weight:800;font-size:18px}
+.ftbig.on{border-color:var(--ink);background:var(--ink);color:#fff}
+.ftbig.yes:not(.on){border-color:#cbd5e1}
+.fth{margin:16px 0 8px;font-size:15px;font-weight:800}
+.fth span{font-weight:600;color:var(--mut);margin-left:6px}
+.ftchips .chip{min-width:0}
+.ftchips .chip.in{background:var(--tc);border-color:var(--tc)}
+.linkish{background:none;border:0;color:#1d4ed8;font-weight:700;font-size:14px;padding:8px 0;min-height:40px}
+.shots{display:grid;gap:8px}
+.shot{display:grid;grid-template-columns:80px 1fr 1fr;gap:10px;align-items:center}
+.shot .sl{font-weight:800}
+.shot button{min-height:54px;border-radius:12px;border:2px solid #e2e8f0;background:#fff;font-weight:800;font-size:17px}
+.shot .mk.on{background:var(--ok);border-color:var(--ok);color:#fff}
+.shot .ms.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.lrow .pts .ftm{display:block;font-size:10px;font-weight:700;color:var(--mut);line-height:1;margin-bottom:1px}

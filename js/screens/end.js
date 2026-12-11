@@ -3,7 +3,7 @@
 import { store } from '../store.js';
 import { esc, bind, toast, confirmBox, shareText, fmtDate } from '../ui.js';
 import { jerseySort, slotLabel, bySlotText } from '../rules.js';
-import { uid, derive, SIDES, pById, playingRoster, participation, summaryText, REASONS } from '../engine.js';
+import { uid, derive, SIDES, pById, playingRoster, participation, summaryText, REASONS, ftText } from '../engine.js';
 
 export function renderEnd(el, g, go) {
   if (g.status === 'setup') return go(`#/game/${g.id}/setup`);
@@ -39,7 +39,7 @@ export function renderEnd(el, g, go) {
       const pts = Object.values(S.pts[tab][p.id] || {}).flat().reduce((a, b) => a + b, 0);
       const okPill = info.metAll && !info.sitFailed ? `<span class="pill ok">✓ ${info.credits}</span>` : info.needs ? `<span class="pill bad">short ${info.needs}</span>` : `<span class="pill bad">didn't sit</span>`;
       return `<tr><td><span class="num" style="width:32px;height:24px;font-size:12px;--tc:${t.color}">${esc(p.n)}</span></td><td>${esc(p.nm)}${p.guest ? ' <span class="gtag">G</span>' : ''}${info.lateHalf ? ' <span class="pill mut">late</span>' : ''}</td>
-        <td style="font-weight:800">${pts}</td><td>${S.fouls[tab][p.id] || 0}</td><td>${segCells(tab, p.id)}</td><td>${okPill}</td></tr>`;
+        <td style="font-weight:800">${pts}</td><td class="muted">${ftText(S, tab, p.id) || '–'}</td><td>${S.fouls[tab][p.id] || 0}</td><td>${segCells(tab, p.id)}</td><td>${okPill}</td></tr>`;
     };
     const issues = SIDES.flatMap(s => {
       const pp = participation(g, S, s, Math.min(S.slot, 8));
@@ -59,7 +59,7 @@ export function renderEnd(el, g, go) {
             ${E.scoreboardOk === false ? '<div class="msg w">Find the difference with the scorer/officials, then fix it in the game log (Back to game → ☰ Log) or add the missing basket.</div>' : ''}</div>
           <div class="card"><div style="display:flex;align-items:center;gap:10px;margin-bottom:8px"><h2 style="margin:0">Players &amp; participation</h2>
               <div class="endtabs" style="margin-left:auto">${SIDES.map(s => `<button data-act="tab" data-s="${s}" class="${tab === s ? 'on' : ''}">${esc(T(s).name)}</button>`).join('')}</div></div>
-            <table class="pl"><tr><th>#</th><th>Player</th><th>Pts</th><th>Fls</th><th>Segments</th><th>Min ${part.req.min}</th></tr>${playingRoster(t).slice().sort(jerseySort).map(prow).join('')}</table>
+            <table class="pl"><tr><th>#</th><th>Player</th><th>Pts</th><th title="Free throws made / tried">FT</th><th>Fls</th><th>Segments</th><th>Min ${part.req.min}</th></tr>${playingRoster(t).slice().sort(jerseySort).map(prow).join('')}</table>
             <div class="note" style="margin-top:6px">${final ? '' : 'Tap a segment box to change its credit if the officials decide differently. '}Striped = played but not credited (e.g. 3rd-foul replacement).</div>
             <div class="note" style="margin-top:4px"><b>Unable to participate:</b> ${notPlaying.length ? notPlaying.map(p => `#${esc(p.n)} ${esc(p.nm)} — ${esc(p.why || 'no reason given')}`).join('; ') : 'none'}</div></div>
         </div>

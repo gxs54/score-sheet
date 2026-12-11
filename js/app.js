@@ -9,7 +9,7 @@ import { renderLive } from './screens/live.js';
 import { renderEnd } from './screens/end.js';
 import { renderPrint } from './print.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const app = document.getElementById('app');
 
 export function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }

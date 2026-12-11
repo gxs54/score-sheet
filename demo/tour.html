@@ -83,7 +83,7 @@ main{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;p
     { t: 'The game screen', go: '#/game/demo-live/live', reset: true,
       x: `<p>Q2, segment 1, Hawks up 17–13. Each row shows the segments a player has played (green), fouls and points.</p><p>A yellow <b>needs 1</b> means that player still owes a segment before the end of Q3. Team fouls with the bonus, timeouts left and the possession arrow are in the scoreboard.</p>` },
     { t: 'Scoring and fouls', go: '#/game/demo-live/live', steps: [{ click: MARCUS }],
-      x: `<p>Tap a player, then <b>+1</b>, <b>+2</b>, <b>+3</b> or <b>Foul</b>. <b>Undo</b> takes back the last entry, and <b>Log</b> shows the whole game.</p>`,
+      x: `<p>Tap a player, then <b>+1</b>, <b>+2</b>, <b>+3</b> or <b>Foul</b>. <b>Undo</b> takes back the last entry, and <b>Log</b> shows the whole game.</p><p><b>Foul</b> asks whether it was a shooting foul. If it was: how many shots, who shoots, and whether each one went in, so missed free throws are kept too (<b>FT 1/3</b> beside a player's points).</p>`,
       try: 'Marcus is picked. Tap +2 on the iPad.', show: [{ click: '[data-act=pts][data-v="2"]' }] },
     { t: 'A 3rd foul in the 1st half', go: '#/game/demo-live/live', steps: [{ click: LEO }, { click: '[data-act=mid][data-side=home]' }],
       x: `<p>Leo has just picked up his 3rd foul. Tap who comes in for him and confirm.</p><p>He keeps the credit for the segment; his replacement plays the rest of it but isn't marked, as the rulebook says. Injuries, technicals and disqualifications work the same way, with their own rule.</p>` },

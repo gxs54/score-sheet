@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { presetFor } from '../js/rules.js';
-import { derive, participation, freeSub, nextStep, subProblem, teamFouls, timeoutsLeft, startCheck, summaryText } from '../js/engine.js';
+import { ftText, derive, participation, freeSub, nextStep, subProblem, teamFouls, timeoutsLeft, startCheck, summaryText } from '../js/engine.js';
 
 let n = 0;
 const ev = (type, o = {}) => ({ id: 'e' + (++n), t: n, type, ...o });
@@ -184,4 +184,30 @@ test('summary text names both teams and every player', () => {
   const t = summaryText(g, derive(g));
   assert.match(t, /Foxes 0, Hawks 2/);
   assert.match(t, /#1 h0: 2 pts/);
+});
+
+test('a shooting foul carries its free throws: made ones score, missed ones count as tries', () => {
+  const g = makeGame(); startWith(g);
+  g.events.push(ev('foul', { side: 'vis', pid: 'v0', shots: { pid: 'h0', res: [true, false] } }));
+  g.events.push(ev('foul', { side: 'vis', pid: 'v1' }));                       // not a shooting foul
+  g.events.push(ev('pts', { side: 'home', pid: 'h0', v: 1 }));                 // +1 FT on its own = 1 of 1
+  const S = derive(g);
+  assert.equal(S.score.home, 2);
+  assert.equal(S.score.vis, 0);
+  assert.equal(S.fouls.vis.v0, 1);
+  assert.equal(S.fouls.vis.v1, 1);
+  assert.deepEqual({ made: S.ft.home.h0.made, att: S.ft.home.h0.att }, { made: 2, att: 3 });
+  assert.deepEqual(S.ft.home.h0.miss, { 1: 1 });
+  assert.equal(ftText(S, 'home', 'h0'), '2/3');
+  assert.equal(ftText(S, 'home', 'h1'), '');
+  assert.deepEqual(S.pts.home.h0[1], [1, 1]);
+  assert.match(summaryText(g, S), /#1 h0: 2 pts \(FT 2\/3\)/);
+});
+
+test('three missed free throws score nothing but still count as tries', () => {
+  const g = makeGame(); startWith(g);
+  g.events.push(ev('foul', { side: 'home', pid: 'h0', shots: { pid: 'v2', res: [false, false, false] } }));
+  const S = derive(g);
+  assert.equal(S.score.vis, 0);
+  assert.equal(ftText(S, 'vis', 'v2'), '0/3');
 });

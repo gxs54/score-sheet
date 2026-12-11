@@ -24,6 +24,8 @@ export const REASONS = {
 
 const mark = (obj, pid, slot) => { (obj[pid] || (obj[pid] = new Set())).add(slot); };
 
+export const ftText = (S, side, pid) => { const f = S.ft[side][pid]; return f ? `${f.made}/${f.att}` : ''; };
+
 export function derive(game) {
   const S = {
     started: false, slot: 0,
@@ -35,6 +37,7 @@ export function derive(game) {
     score: { home: 0, vis: 0 },
     qScore: { home: {}, vis: {} },     // period -> points
     fouls: { home: {}, vis: {} },      // pid -> count
+    ft: { home: {}, vis: {} },         // pid -> { made, att, miss: { period: count } }
     foulList: { home: [], vis: [] },   // { pid, period, slot }
     tos: { home: [], vis: [] },        // { kind, period, clock }
     arrow: null, poss: [],
@@ -45,6 +48,20 @@ export function derive(game) {
     annotated: [],                     // { ev, slot, period }
   };
   const overrides = [];
+  const addPts = (side, pid, v) => {
+    const per = periodOf(S.slot);
+    const byP = S.pts[side][pid] || (S.pts[side][pid] = {});
+    (byP[per] || (byP[per] = [])).push(v);
+    S.score[side] += v;
+    S.qScore[side][per] = (S.qScore[side][per] || 0) + v;
+    S.scoring.push({ side, v, total: S.score[side], pid });
+  };
+  const addFt = (side, pid, made) => {
+    const f = S.ft[side][pid] || (S.ft[side][pid] = { made: 0, att: 0, miss: {} });
+    f.att += 1;
+    if (made) { f.made += 1; addPts(side, pid, 1); }
+    else { const per = periodOf(S.slot); f.miss[per] = (f.miss[per] || 0) + 1; }
+  };
   for (const ev of game.events) {
     switch (ev.type) {
       case 'start':
@@ -69,17 +86,16 @@ export function derive(game) {
         break;
       }
       case 'pts': {
-        const per = periodOf(S.slot);
-        const byP = S.pts[ev.side][ev.pid] || (S.pts[ev.side][ev.pid] = {});
-        (byP[per] || (byP[per] = [])).push(ev.v);
-        S.score[ev.side] += ev.v;
-        S.qScore[ev.side][per] = (S.qScore[ev.side][per] || 0) + ev.v;
-        S.scoring.push({ side: ev.side, v: ev.v, total: S.score[ev.side], pid: ev.pid });
+        // +1 is a made free throw entered on its own: it counts as 1 of 1.
+        if (ev.v === 1) addFt(ev.side, ev.pid, true); else addPts(ev.side, ev.pid, ev.v);
         break;
       }
       case 'foul': {
         S.fouls[ev.side][ev.pid] = (S.fouls[ev.side][ev.pid] || 0) + 1;
         S.foulList[ev.side].push({ pid: ev.pid, period: periodOf(S.slot), slot: S.slot });
+        // A shooting foul (or one in the bonus) carries its free throws: the other team's
+        // shooter and, for each shot, whether it went in.
+        if (ev.shots && ev.shots.pid) for (const made of ev.shots.res || []) addFt(other(ev.side), ev.shots.pid, !!made);
         break;
       }
       case 'to': S.tos[ev.side].push({ kind: ev.kind, period: periodOf(S.slot), clock: ev.clock || '', id: ev.id }); break;
@@ -272,11 +288,12 @@ export function summaryText(game, S) {
   for (const side of ['vis', 'home']) {
     const team = game.teams[side];
     lines.push('');
-    lines.push(`${team.name} — # name: pts, fouls, segments`);
+    lines.push(`${team.name} — # name: pts (free throws made/tried), fouls, segments`);
     for (const p of playingRoster(team).slice().sort(jerseySort)) {
       const pts = Object.values(S.pts[side][p.id] || {}).flat().reduce((a, b) => a + b, 0);
       const segs = creditsIn(S.credited[side][p.id], 1, 8);
-      lines.push(`  #${p.n} ${p.nm}${p.guest ? ' (guest)' : ''}: ${pts} pts, ${S.fouls[side][p.id] || 0} fouls, ${segs} seg`);
+      const ft = S.ft[side][p.id];
+      lines.push(`  #${p.n} ${p.nm}${p.guest ? ' (guest)' : ''}: ${pts} pts${ft ? ` (FT ${ft.made}/${ft.att})` : ''}, ${S.fouls[side][p.id] || 0} fouls, ${segs} seg`);
     }
   }
   return lines.join('\n');

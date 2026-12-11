@@ -43,7 +43,8 @@ const PLAN = {
       ['35', '44', '0', '2', '4'], ['13', '22', '15', '24', '32'], ['33', '35', '44', '0', '2'], ['4', '13', '22', '15', '24']],
     pts: [[1, '0', 2], [1, '2', 3], [2, '35', 2], [2, '32', 2], [3, '0', 2], [3, '4', 2], [4, '35', 2], [4, '22', 2], [5, '2', 2], [5, '35', 2], [6, '15', 1],
       [7, '0', 2], [8, '4', 1], [8, '4', 1], [8, '13', 2], [7, '33', 3]],
-    fouls: [[1, '2'], [2, '35'], [3, '22'], [3, '2'], [5, '13'], [6, '15'], [7, '0'], [8, '24'], [8, '33']],
+    // [slot, number] or [slot, number, shooter's number, [made…]] for a shooting foul
+    fouls: [[1, '2'], [2, '35', '11', [false, false]], [3, '22'], [3, '2'], [5, '13'], [6, '15'], [7, '0'], [8, '24'], [8, '33']],
     tos: [[5, '30', '4:45'], [8, 'F', '1:02']],
   },
 };
@@ -58,7 +59,7 @@ function buildEvents(home, vis, upToSlot, extraAt = {}) {
     if (s === 1) evs.push({ id: id(), t: s, type: 'arrow', side: 'vis' });
     for (const side of ['home', 'vis']) {
       for (const [ps, n, v] of PLAN[side].pts) if (ps === s) evs.push({ id: id(), t: s, type: 'pts', side, pid: pid(team[side], n), v });
-      for (const [fs, n] of PLAN[side].fouls) if (fs === s) evs.push({ id: id(), t: s, type: 'foul', side, pid: pid(team[side], n) });
+      for (const [fs, n, sn, res] of PLAN[side].fouls) if (fs === s) evs.push({ id: id(), t: s, type: 'foul', side, pid: pid(team[side], n), ...(sn ? { shots: { pid: pid(team[side === 'home' ? 'vis' : 'home'], sn), res } } : {}) });
       for (const [ts, kind, clock] of PLAN[side].tos) if (ts === s) evs.push({ id: id(), t: s, type: 'to', side, kind, clock });
     }
     if (s === 3 || s === 6) evs.push({ id: id(), t: s, type: 'poss', side: s === 3 ? 'vis' : 'home' });
