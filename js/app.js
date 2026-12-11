@@ -9,7 +9,7 @@ import { renderLive } from './screens/live.js';
 import { renderEnd } from './screens/end.js';
 import { renderPrint } from './print.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.2.1';
 const app = document.getElementById('app');
 
 export function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -54,7 +54,7 @@ function renderHome(el) {
       ${g.score ? `<span class="sc">${g.score.vis}–${g.score.home}</span>` : ''}
       <span class="pill ${g.status === 'final' ? 'ok' : g.status === 'live' ? 'warn' : 'mut'}">${g.status === 'final' ? 'Final' : g.status === 'live' ? 'In progress' : 'Setting up'}</span></button>`;
   el.innerHTML = `<div class="body">
-    <div class="home-top"><h1>🏀 Score Sheet</h1><span class="muted">${DEMO ? '<span class="pill warn">DEMO — made-up teams</span> ' : ''}CYO basketball · v${VERSION}</span></div>
+    <div class="home-top"><h1>🏀 Score Sheet</h1><span class="muted">${DEMO ? '<span class="pill warn">DEMO — made-up teams</span> ' : ''}CYO basketball · v${VERSION}</span>${DEMO ? '' : '<a class="tourlink" href="tour/" target="_blank" rel="noopener">▶ Take the tour</a>'}</div>
     <div class="tiles">
       <button class="tile main" data-act="newGame"><b>＋ New game</b><span>Pick the grade and both teams, check players in, tip off.</span></button>
       <button class="tile" data-act="teams"><b>Teams</b><span>${teams.length ? `${teams.length} saved team${teams.length === 1 ? '' : 's'}` : 'Save your team and opponents'}</span></button>

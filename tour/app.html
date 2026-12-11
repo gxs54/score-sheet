@@ -339,6 +339,7 @@ table.pl .segs i{cursor:pointer}
 .fshot .ms.on{background:var(--bad);border-color:var(--bad);color:#fff}
 .logrow .ftb{color:#0e7490;border-color:#a5f3fc}
 .shd h2 .num{width:36px;height:32px;font-size:16px}
+.tourlink{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:var(--ink);font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
 
 .rotate{display:none !important}</style>
 </head>
@@ -2077,7 +2078,7 @@ function renderEnd(el, g, go) {
 
 
 
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const app = document.getElementById('app');
 
 function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
@@ -2122,7 +2123,7 @@ function renderHome(el) {
       ${g.score ? `<span class="sc">${g.score.vis}–${g.score.home}</span>` : ''}
       <span class="pill ${g.status === 'final' ? 'ok' : g.status === 'live' ? 'warn' : 'mut'}">${g.status === 'final' ? 'Final' : g.status === 'live' ? 'In progress' : 'Setting up'}</span></button>`;
   el.innerHTML = `<div class="body">
-    <div class="home-top"><h1>🏀 Score Sheet</h1><span class="muted">${DEMO ? '<span class="pill warn">DEMO — made-up teams</span> ' : ''}CYO basketball · v${VERSION}</span></div>
+    <div class="home-top"><h1>🏀 Score Sheet</h1><span class="muted">${DEMO ? '<span class="pill warn">DEMO — made-up teams</span> ' : ''}CYO basketball · v${VERSION}</span>${DEMO ? '' : '<a class="tourlink" href="tour/" target="_blank" rel="noopener">▶ Take the tour</a>'}</div>
     <div class="tiles">
       <button class="tile main" data-act="newGame"><b>＋ New game</b><span>Pick the grade and both teams, check players in, tip off.</span></button>
       <button class="tile" data-act="teams"><b>Teams</b><span>${teams.length ? `${teams.length} saved team${teams.length === 1 ? '' : 's'}` : 'Save your team and opponents'}</span></button>
